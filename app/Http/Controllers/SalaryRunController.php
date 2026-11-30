@@ -772,6 +772,7 @@ class SalaryRunController extends Controller
             'total_tds'                => $totals->tds ?? 0,
             'total_bonus_provision'    => $totals->bonus ?? 0,
             'total_gratuity_provision' => $totals->grat ?? 0,
+            'total_arrears' => Payslip::where('run_id', $run->run_id)->sum('arrear'),
             'calc_completed_at'        => now(),
             'status'                   => $run->status === 'Posted' ? 'Posted' : 'Computed',
         ]);
@@ -919,6 +920,7 @@ class SalaryRunController extends Controller
             'total_tds'                => $totals->tds ?? 0,
             'total_bonus_provision'    => $totals->bonus ?? 0,
             'total_gratuity_provision' => $totals->grat ?? 0,
+            'total_arrears' => Payslip::where('run_id', $run->run_id)->sum('arrear'),
             'calc_completed_at'        => now(),
             'status'                   => $run->status === 'Posted' ? 'Posted' : 'Computed',
         ]);
@@ -1076,6 +1078,7 @@ class SalaryRunController extends Controller
                 'total_tds'                => $totals['tds'],
                 'total_bonus_provision'    => $totals['bonus'],
                 'total_gratuity_provision' => $totals['gratuity'],
+                'total_arrears' => Payslip::where('run_id', $run->run_id)->sum('arrear'),
                 'calc_completed_at'        => now(),
                 'status'                   => 'Computed',
             ]);

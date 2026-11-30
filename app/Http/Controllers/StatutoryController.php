@@ -197,6 +197,7 @@ class StatutoryController extends Controller
                 'conv'    => (float) ($p->conveyance ?? 0),
                 'medical' => (float) ($p->medical    ?? 0),
                 'spl'     => (float) ($p->spl_allow  ?? 0),
+                'arrear'  => (float) ($p->arrear_pf_wage ?? 0),
             ]);
 
             // NCP days = LOP days (Non-Contributory Period for EPFO reporting).
@@ -620,6 +621,9 @@ class StatutoryController extends Controller
             if (!$p->emp) continue;
             $monthlyTds = (float) $p->tds;
             $annualTax  = $monthlyTds * 12;
+            // Arrears are one-off — never annualise them.
+            $arrear      = (float) ($p->arrear ?? 0);
+            $annualGross = ((float) ($p->gross_earnings ?? 0) - $arrear) * 12 + $arrear;
             TdsRecord::create([
                 'period_year'             => $year,
                 'period_month'            => $month,
@@ -628,8 +632,8 @@ class StatutoryController extends Controller
                 'employee_name'           => $p->emp->full_name ?? '',
                 'pan'                     => $p->emp->pan_no ?? '',
                 'regime'                  => $p->emp->tax_regime ?? 'New',
-                'annual_gross'            => (float) ($p->gross_earnings ?? 0) * 12,
-                'taxable_income'          => (float) ($p->gross_earnings ?? 0) * 12,
+                'annual_gross'            => $annualGross,
+                'taxable_income'          => $annualGross,
                 'tax_before_cess'         => round($annualTax / 1.04, 2),
                 'cess_4pct'               => round($annualTax * 0.04 / 1.04, 2),
                 'total_annual_tax'        => $annualTax,

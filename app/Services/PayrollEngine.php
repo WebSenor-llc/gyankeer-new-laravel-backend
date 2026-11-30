@@ -109,6 +109,7 @@ class PayrollEngine
                 'total_tds'                  => $totals['tds'],
                 'total_bonus_provision'      => $totals['bonus'],
                 'total_gratuity_provision'   => $totals['gratuity'],
+                'total_arrears' => Payslip::where('run_id', $run->run_id)->sum('arrear'),
                 'calc_completed_at'          => now(),
             ]);
 
@@ -376,6 +377,17 @@ class PayrollEngine
             'gross'   => $gross,
         ];
         // ── Per-employee statutory toggles (Manage Salary > Config flags) ──
+        // === Arrears posted to this period (Payroll > Arrears) ===
+        // Paid in full, not prorated. Matched on posting period only, so
+        // regenerating a run never loses or doubles them. Kept out of $gross
+        // until after bonus/gratuity, which run on regular wages.
+        $arrears       = \App\Models\Arrear::forPosting(
+            (int) $e->emp_id, (int) $run->period_year, (int) $run->period_month
+        )->get();
+        $arrearTotal   = round((float) $arrears->sum('total_arrear'), 2);
+        $arrearPfWage  = round((float) $arrears->where('pf_wage_flag', true)->sum('total_arrear'), 2);
+        $arrearEsiWage = round((float) $arrears->where('esi_wage_flag', true)->sum('total_arrear'), 2);
+
         // Default behavior when flags are not set / column missing: applicable.
         // When HR explicitly unchecks PF/ESI/LWF on /payroll/manage-salary/{id}/config,
         // the corresponding deduction is set to ₹0 here.
@@ -414,7 +426,7 @@ class PayrollEngine
         }
         $pf = $pfApplicable
             ? $this->pf->compute(
-                $components,
+                $components + ['arrear' => $arrearPfWage],
                 $period,
                 $iwFlag,
                 $pfWorkedDays,
@@ -428,11 +440,11 @@ class PayrollEngine
             $pf = $this->pf->withoutEps($pf);
         }
         $esi = $esiApplicable
-            ? $this->esi->compute($components)
+            ? $this->esi->compute($components + ['arrear' => $arrearEsiWage])
             : ['eligible' => false, 'wage' => 0, 'employee' => 0, 'employer' => 0];
         // Default to RJ (Rajasthan — no PT, no LWF) when the employee record
         // doesn't specify a state. Override per-employee via the edit form.
-        $pt  = $this->pt->compute($gross, $e->pt_state ?? 'RJ', $run->period_month);
+        $pt  = $this->pt->compute($gross + $arrearTotal, $e->pt_state ?? 'RJ', $run->period_month);
         $lwf = $lwfApplicable
             ? $this->lwf->compute($e->lwf_state ?? 'RJ', $run->period_month)
             : ['employee' => 0, 'employer' => 0];
@@ -442,6 +454,9 @@ class PayrollEngine
         $tds = 0.0;
         $grat= $this->gratuity->provision($basic + $da);
         $bon = $this->bonus->monthlyProvision($basic + $da, $gross);
+
+        // Arrears now join gross → net pay and CTC.
+        $gross = round($gross + $arrearTotal, 2);
 
         // === OT is paid SEPARATELY (outside payslip) — do NOT add to gross.
         //     The $otAmount is stored on the payslip's ot_amount column purely
@@ -504,6 +519,9 @@ class PayrollEngine
             'medical'             => $med,
             'spl_allow'           => $spl,
             'ot_amount'           => $otAmount,
+            'arrear'              => $arrearTotal,
+            'arrear_pf_wage'      => $pfApplicable ? $arrearPfWage : 0,
+            'arrear_esi_wage'     => $esi['eligible'] ? $arrearEsiWage : 0,
             'gross_earnings'      => $gross,
             'epf_emp'             => $pf['employee'],
             'esi_emp'             => $esi['employee'],
@@ -542,6 +560,11 @@ class PayrollEngine
             $payslipPayload['pf_wage_cap_snapshot'] = $pf['cap_snapshot'] ?? 0;
         }
         $payslip = Payslip::create($payslipPayload);
+
+        // Audit: which run paid these arrears
+        foreach ($arrears as $arrear) {
+            $arrear->update(['posting_run_id' => $run->run_id]);
+        }
 
         // Backfill manual_deductions row with the new payslip_id (so future
         // joins / reports can link line items to their payslip)

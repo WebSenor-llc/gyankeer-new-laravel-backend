@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-30 — Arrears paid through payroll
+
+- **Payroll › Arrears** entries are now paid: amount posts to the salary slip of the *Posting* month (earnings, gross, net, CTC), in full, not prorated. Previously entries were saved but never paid.
+- **PF / ESI** choosable per arrear. Arrear never affects ESI eligibility; PF ceiling still applies. Bonus and gratuity ignore arrears.
+- PF ECR includes PF-able arrears; TDS annual gross no longer multiplies an arrear by 12.
+- Arrear form: employee picker, validation, *Cancelled* status; locked once the posting month's salary is Posted. Unused manual PF/ESI/TDS diff inputs removed.
+- Arrear form: Employee dropdown is searchable (name or ID).
+- Add/edit forms keep unticked checkboxes unticked after a validation error.
+
 ## 2026-11-14 — PF/FPF/ESI/VPF toggles + salary config gross fixes
 
 - **FPF unchecked** now zeroes EPS; full employer 12% goes to EPF A/C 1 (EE = EPS + ER kept). Applied on payslip and PF ECR (EPS wage 0).

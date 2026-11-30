@@ -58,12 +58,12 @@
                         <label class="flex items-center gap-2 mt-2">
                             <input type="checkbox" name="{{ $name }}" value="1"
                                    class="rounded border-slate-300 text-[var(--brand)] focus:ring-[var(--brand)]"
-                                   @if(old($name, $record->{$name} ?? false)) checked @endif>
+                                   @if(session()->hasOldInput() ? old($name) : ($record->{$name} ?? false)) checked @endif>
                             <span class="text-sm text-slate-700">Enabled</span>
                         </label>
 
                     @elseif($type === 'select')
-                        <select id="{{ $name }}" name="{{ $name }}"
+                        <select id="{{ $name }}" name="{{ $name }}" @if(!empty($f['searchable'])) data-searchable @endif
                                 class="block w-full border border-[var(--line)] rounded-lg p-2 text-sm focus:outline-none focus:border-[var(--brand)]"
                                 @if($required) required @endif>
                             <option value="">— Select —</option>
@@ -117,3 +117,23 @@
     </form>
 </div>
 @endsection
+
+@if(collect($fields)->contains(fn ($f) => !empty($f['searchable'])))
+    @push('scripts')
+        {{-- Plain <select> keeps working if the CDN is unreachable. --}}
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.default.min.css">
+        <style>
+            .ts-wrapper { padding: 0 !important; border: 0 !important; }
+            .ts-wrapper .ts-control { border: 1px solid var(--line); border-radius: .5rem; padding: .5rem; font-size: .875rem; background: #fff; }
+            .ts-wrapper.focus .ts-control { border-color: var(--brand); box-shadow: none; }
+        </style>
+        <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+        <script>
+            if (window.TomSelect) {
+                document.querySelectorAll('select[data-searchable]').forEach(function (el) {
+                    new TomSelect(el, { maxOptions: null, placeholder: 'Type to search…', hidePlaceholder: true });
+                });
+            }
+        </script>
+    @endpush
+@endif

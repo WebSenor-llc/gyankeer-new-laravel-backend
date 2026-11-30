@@ -53,7 +53,9 @@ class PFCalculator
                   + (float) ($components['da']      ?? 0)
                   + (float) ($components['conv']    ?? 0)
                   + (float) ($components['medical'] ?? 0)
-                  + (float) ($components['spl']     ?? 0);
+                  + (float) ($components['spl']     ?? 0)
+                  // PF-able arrears posted this month (within the same ceiling)
+                  + (float) ($components['arrear']  ?? 0);
         }
 
         if ($iwFlag) {
