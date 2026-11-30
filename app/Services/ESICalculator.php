@@ -39,6 +39,10 @@ class ESICalculator
             return ['employee' => 0, 'employer' => 0, 'eligible' => false, 'wage' => $wages];
         }
 
+        // ESI-able arrears attract contribution but never decide eligibility —
+        // a one-off arrear must not push a covered employee over the ceiling.
+        $wages = round($wages + (float) ($components['arrear'] ?? 0), 2);
+
         return [
             'eligible' => true,
             'wage'     => $wages,

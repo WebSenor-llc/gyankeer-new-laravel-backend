@@ -112,6 +112,7 @@ class RecomputePayroll extends Command
             'total_tds'                => $totals['tds'],
             'total_bonus_provision'    => $totals['bonus'],
             'total_gratuity_provision' => $totals['gratuity'],
+            'total_arrears' => Payslip::where('run_id', $run->run_id)->sum('arrear'),
             'calc_completed_at'        => now(),
             'status'                   => 'Computed',
         ]);
