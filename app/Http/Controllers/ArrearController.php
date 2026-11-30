@@ -49,7 +49,7 @@ class ArrearController extends CrudController
             ->all();
 
         return [
-            ['name' => 'emp_id',                'label' => 'Employee', 'type' => 'select', 'options' => $employees, 'required' => true],
+            ['name' => 'emp_id',                'label' => 'Employee', 'type' => 'select', 'options' => $employees, 'required' => true, 'searchable' => true],
             ['name' => 'arrear_type',           'label' => 'Arrear Type', 'type' => 'select', 'options' => [
                 'Salary Revision' => 'Salary Revision',
                 'Promotion'       => 'Promotion',

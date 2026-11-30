@@ -51,6 +51,7 @@ abstract class CrudController extends Controller
      *   'type'    => text|textarea|number|date|time|boolean|select,
      *   'options' => [value => label]   (for select),
      *   'required'=> bool,
+     *   'searchable'=> bool           (select only; type-to-search dropdown),
      *   'col'     => 1|2|3            (column span on responsive grid; default 1),
      * ]
      */
