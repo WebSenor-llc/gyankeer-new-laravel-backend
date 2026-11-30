@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Arrear;
 use App\Models\Employee;
 use App\Models\SalaryRun;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -93,7 +95,10 @@ class ArrearController extends CrudController
         $data = $this->validated($req);
         $this->assertNotPosted($data['posting_period_year'], $data['posting_period_month']);
 
-        Arrear::create($data + ['company_id' => $this->companyId()]);
+        DB::transaction(function () use ($data) {
+            $this->assertPayable($data);
+            Arrear::create($data + ['company_id' => $this->companyId()]);
+        });
 
         return $this->done('created', [[$data['posting_period_year'], $data['posting_period_month']]]);
     }
@@ -109,7 +114,10 @@ class ArrearController extends CrudController
         $this->assertNotPosted(...$old);
         $this->assertNotPosted(...$new);
 
-        $rec->update($data);
+        DB::transaction(function () use ($rec, $data) {
+            $this->assertPayable($data, $rec->arrear_id);
+            $rec->update($data);
+        });
 
         return $this->done('updated', [$old, $new]);
     }
@@ -156,11 +164,57 @@ class ArrearController extends CrudController
         $data = $this->normalizeFormData($req);
         $data['posting_period_year']  = (int) $data['posting_period_year'];
         $data['posting_period_month'] = (int) $data['posting_period_month'];
+        foreach (['from_period_year', 'from_period_month', 'to_period_year', 'to_period_month'] as $k) {
+            $data[$k] = $data[$k] === null ? null : (int) $data[$k];   // "07" and "7" must match
+        }
         $data['old_gross'] ??= 0;   // NOT NULL columns
         $data['new_gross'] ??= 0;
         $data['employee_name'] = Employee::findOrFail($data['emp_id'])->full_name;
 
         return $data;
+    }
+
+    /**
+     * A Pending arrear must reach a payslip exactly once. Call inside a
+     * transaction: the employee row lock serialises double-clicked submits.
+     */
+    protected function assertPayable(array $data, ?int $ignoreId = null): void
+    {
+        $emp = Employee::whereKey($data['emp_id'])->lockForUpdate()->firstOrFail();
+
+        if ($data['status'] === 'Cancelled') return;
+
+        // Same conditions under which payroll skips an employee.
+        $postingStart = Carbon::create($data['posting_period_year'], $data['posting_period_month'], 1)->startOfDay();
+        $reason = match (true) {
+            $emp->date_of_relieving && Carbon::parse($emp->date_of_relieving)->lt($postingStart)
+                => 'was relieved on ' . Carbon::parse($emp->date_of_relieving)->format('d-m-Y') . ', before the posting month',
+            !$emp->active_flag => 'is inactive',
+            !$emp->current_gross && !$emp->current_basic => 'has no salary configured',
+            default => null,
+        };
+        if ($reason) {
+            throw ValidationException::withMessages([
+                'emp_id' => "{$emp->full_name} {$reason} — no salary slip will be generated, so this arrear would never be paid.",
+            ]);
+        }
+
+        $same = collect($data)->only([
+            'emp_id', 'arrear_type', 'total_arrear',
+            'from_period_year', 'from_period_month', 'to_period_year', 'to_period_month',
+            'posting_period_year', 'posting_period_month',
+        ])->map(fn ($v, $k) => str_contains($k, 'period') && $v !== null ? (string) $v : $v)->all();
+
+        $duplicate = Arrear::where($same)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'Cancelled'))
+            ->when($ignoreId, fn ($q) => $q->where('arrear_id', '!=', $ignoreId))
+            ->exists();
+
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'total_arrear' => "The same arrear is already entered for {$emp->full_name} — saving it again would pay it twice.",
+            ]);
+        }
     }
 
     protected function postedRunExists(?int $year, ?int $month): bool

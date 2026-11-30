@@ -6,6 +6,7 @@
 - **PF / ESI** choosable per arrear. Arrear never affects ESI eligibility; PF ceiling still applies. Bonus and gratuity ignore arrears.
 - PF ECR includes PF-able arrears; TDS annual gross no longer multiplies an arrear by 12.
 - Arrear form: employee picker, validation, *Cancelled* status; locked once the posting month's salary is Posted. Unused manual PF/ESI/TDS diff inputs removed.
+- Arrear form: duplicate entries blocked (no double pay); relieved, inactive or salary-less employees rejected (arrear would never be paid).
 - Arrear form: Employee dropdown is searchable (name or ID).
 - Add/edit forms keep unticked checkboxes unticked after a validation error.
 
