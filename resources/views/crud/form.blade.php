@@ -58,7 +58,7 @@
                         <label class="flex items-center gap-2 mt-2">
                             <input type="checkbox" name="{{ $name }}" value="1"
                                    class="rounded border-slate-300 text-[var(--brand)] focus:ring-[var(--brand)]"
-                                   @if(old($name, $record->{$name} ?? false)) checked @endif>
+                                   @if(session()->hasOldInput() ? old($name) : ($record->{$name} ?? false)) checked @endif>
                             <span class="text-sm text-slate-700">Enabled</span>
                         </label>
 
