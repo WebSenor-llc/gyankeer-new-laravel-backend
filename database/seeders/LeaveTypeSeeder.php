@@ -11,7 +11,7 @@ class LeaveTypeSeeder extends Seeder
     {
         $rows = [
             ['PL',  'Privilege Leave',  'Annual',  20, 'Annual upfront (Jan)',    1, 30, true, 30, 12, 'ALL', 7,  'Paid','Factories Act §79'],
-            ['CL',  'Casual Leave',     'Annual',   7, 'Annual upfront',          1,  3, false, 0, 3,  'ALL', 0,  'Paid','Org policy'],
+            ['CL',  'Casual Leave',     'Annual',  10, 'Annual upfront',          1,  3, false, 0, 3,  'ALL', 0,  'Paid','Org policy'],
             ['SL',  'Sick Leave',       'Annual',  12, 'Annual upfront',          1, 15, false, 0, 3,  'ALL', 3,  'Paid','S&E Act'],
             ['ML',  'Maternity Leave',  'Special',182, 'Per pregnancy',         182,182, false, 0, 80, 'F',   0,  'Paid','Maternity Benefit Act 2017'],
             ['PAT', 'Paternity Leave',  'Special',  5, 'Per child event',         1,  5, false, 0, 12, 'M',   0,  'Paid','Org policy'],

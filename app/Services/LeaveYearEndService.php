@@ -99,6 +99,11 @@ class LeaveYearEndService
         [$basic, $da] = $this->monthlyBasicDa($e, $run);
         $amount = round(($basic + $da) * $days / $divisor, 2);
 
+        // TDS is entered by HR on the statement; keep it across recomputes.
+        $tds = (float) (LeaveEncashment::where('emp_id', $e->emp_id)->where('leave_code', $code)
+            ->where('leave_year', $leaveYear)->value('tds') ?? 0);
+        $tds = min($tds, $amount);
+
         return LeaveEncashment::updateOrCreate(
             ['emp_id' => $e->emp_id, 'leave_code' => $code, 'leave_year' => $leaveYear],
             [
@@ -114,9 +119,8 @@ class LeaveYearEndService
                 'divisor'       => $divisor,
                 'per_day_rate'  => round(($basic + $da) / $divisor, 4),
                 'amount'        => $amount,
-                'tds'           => 0,
-                'net_amount'    => $amount,
-                'status'        => 'Computed',
+                'tds'           => $tds,
+                'net_amount'    => round($amount - $tds, 2),
             ]
         );
     }

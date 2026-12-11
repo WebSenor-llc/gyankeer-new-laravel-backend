@@ -4,7 +4,8 @@
 
 - **PL encashment**: the December payroll pays PL above 30 days at (monthly Basic + DA) ÷ 30 per day. The 30 days carry forward and January adds 20. Example: 50 PL → 20 paid, 30 kept, 50 again in January. 30 or fewer → nothing paid.
 - Paid on a **separate encashment slip**, not on the salary slip. See **Payroll › PL Encashment** (statement, CSV, per-employee slip), or the link on the December salary run.
-- **CL / SL** lapse to 0 on 31 Dec (not paid). The new year opens at the leave type's yearly quota.
+- **CL / SL** lapse to 0 on 31 Dec (not paid). The new year opens at the leave type's yearly quota (CL = 10).
+- **TDS on encashment** is entered by HR per employee on the statement; net = amount − TDS. Recomputing December payroll keeps the TDS entered.
 - Applies to **Staff and Sub-Staff** only. Employees relieved on or before 31 Dec are skipped (exit settlement stays manual).
 - **New joiners** get pro-rata PL: 20 ÷ 12 per month from the joining month, rounded to 0.5 (a July joiner gets 10).
 - **Leave year is now Jan–Dec** (was Apr–Mar). Existing FY 2026-27 balances become leave year 2026. Leave Balances shows "Leave Year".

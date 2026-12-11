@@ -26,6 +26,13 @@
         </div>
     </div>
 
+    @if(session('status'))
+        <div class="mb-3 rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-800">{{ session('status') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">{{ $errors->first() }}</div>
+    @endif
+
     <div class="card p-0 overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-[11px] uppercase text-slate-500">
@@ -56,7 +63,14 @@
                         <td class="p-2 text-right">{{ number_format($r->monthly_basic + $r->monthly_da, 2) }}</td>
                         <td class="p-2 text-right">{{ number_format($r->per_day_rate, 2) }}</td>
                         <td class="p-2 text-right">{{ number_format($r->amount, 2) }}</td>
-                        <td class="p-2 text-right">{{ number_format($r->tds, 2) }}</td>
+                        <td class="p-2 text-right">
+                            <form method="POST" action="{{ route('payroll.leave-encashment.tds', $r->encashment_id) }}" class="flex gap-1 justify-end">
+                                @csrf
+                                <input type="number" name="tds" step="0.01" min="0" max="{{ $r->amount }}" value="{{ $r->tds }}"
+                                       class="border border-[var(--line)] rounded px-1 py-0.5 text-right text-sm" style="width:90px">
+                                <button class="tb-btn" title="Save TDS">✓</button>
+                            </form>
+                        </td>
                         <td class="p-2 text-right font-semibold">{{ number_format($r->net_amount, 2) }}</td>
                         <td class="p-2"><a href="{{ route('payroll.leave-encashment.slip', $r->encashment_id) }}" target="_blank" class="text-[var(--brand)] hover:underline">Slip</a></td>
                     </tr>

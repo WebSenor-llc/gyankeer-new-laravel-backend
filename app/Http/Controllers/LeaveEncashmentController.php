@@ -44,6 +44,18 @@ class LeaveEncashmentController extends Controller
         return view('payroll.leave-encashment.slip', compact('enc', 'company'));
     }
 
+    /** HR enters TDS per employee; net = amount − TDS. */
+    public function updateTds(Request $req, int $id)
+    {
+        $enc = LeaveEncashment::where('company_id', (int) session('active_company_id'))->findOrFail($id);
+        $data = $req->validate(['tds' => ['required', 'numeric', 'min:0', 'max:' . $enc->amount]]);
+
+        $tds = round((float) $data['tds'], 2);
+        $enc->update(['tds' => $tds, 'net_amount' => round((float) $enc->amount - $tds, 2)]);
+
+        return back()->with('status', "TDS saved for emp {$enc->emp_id}: ₹" . number_format($tds, 2));
+    }
+
     protected function csv($rows, int $leaveYear)
     {
         $headers = ['Emp ID', 'Name', 'Department', 'PL Balance', 'Retained', 'Encashed Days',

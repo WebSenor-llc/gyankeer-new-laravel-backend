@@ -30,7 +30,7 @@ class LeaveYearEndTest extends TestCase
         parent::setUp();
         $this->company = Company::create(['company_name' => 'Test Co', 'active_flag' => true]);
         LeaveType::create(['leave_code' => 'PL', 'leave_name' => 'Privilege Leave', 'annual_quota' => 20, 'active_flag' => true]);
-        LeaveType::create(['leave_code' => 'CL', 'leave_name' => 'Casual Leave', 'annual_quota' => 7, 'active_flag' => true]);
+        LeaveType::create(['leave_code' => 'CL', 'leave_name' => 'Casual Leave', 'annual_quota' => 10, 'active_flag' => true]);
         LeaveType::create(['leave_code' => 'SL', 'leave_name' => 'Sick Leave', 'annual_quota' => 12, 'active_flag' => true]);
     }
 
@@ -96,7 +96,7 @@ class LeaveYearEndTest extends TestCase
 
         $this->assertEquals(0.5, (float) $this->row($e, 'CL', 2026)->lapsed_ytd);
         $this->assertEquals(0, (float) $this->row($e, 'CL', 2026)->closing_balance);
-        $this->assertEquals(7, (float) $this->row($e, 'CL', 2027)->opening_balance);
+        $this->assertEquals(10, (float) $this->row($e, 'CL', 2027)->opening_balance);
     }
 
     public function test_35_pl_encashes_only_5(): void
@@ -134,6 +134,30 @@ class LeaveYearEndTest extends TestCase
         $this->assertSame(1, LeaveEncashment::count());
         $this->assertEquals(30, (float) $this->row($e, 'PL', 2026)->closing_balance);
         $this->assertEquals(50, (float) $this->row($e, 'PL', 2027)->opening_balance);
+    }
+
+    public function test_hr_entered_tds_survives_recompute_and_reduces_net(): void
+    {
+        $e = $this->emp();
+        $this->bal($e, 'PL', 50);
+        $svc = app(LeaveYearEndService::class);
+        $run = $this->salaryRun();
+        $enc = $svc->processEmployee($e, $run);
+
+        $this->actingAs(\App\Models\UserRole::create([
+            'username' => 'hr', 'login_email' => 'hr@test.local', 'password' => bcrypt('secret'),
+        ]));
+        session(['active_company_id' => $this->company->company_id]);
+
+        $this->post(route('payroll.leave-encashment.tds', $enc->encashment_id), ['tds' => 2000])
+            ->assertSessionHasNoErrors();
+        $this->post(route('payroll.leave-encashment.tds', $enc->encashment_id), ['tds' => 99999])
+            ->assertSessionHasErrors('tds');
+
+        $svc->processEmployee($e, $run);   // Dec payroll recomputed
+        $enc->refresh();
+        $this->assertEquals(2000, (float) $enc->tds);
+        $this->assertEquals(18000, (float) $enc->net_amount);
     }
 
     public function test_worker_non_december_and_relieved_are_skipped(): void

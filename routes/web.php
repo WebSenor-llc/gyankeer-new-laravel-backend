@@ -125,6 +125,7 @@ Route::middleware(['auth'])->group(function () {
         // Year-end PL encashment — statement + separate slip (not on salary payslip)
         Route::get   ('/leave-encashment',              [\App\Http\Controllers\LeaveEncashmentController::class,'index'])->name('leave-encashment.index');
         Route::get   ('/leave-encashment/{id}/slip',    [\App\Http\Controllers\LeaveEncashmentController::class,'slip'])->whereNumber('id')->name('leave-encashment.slip');
+        Route::post  ('/leave-encashment/{id}/tds',     [\App\Http\Controllers\LeaveEncashmentController::class,'updateTds'])->whereNumber('id')->name('leave-encashment.tds');
     });
 
     Route::resource('incentives', IncentiveController::class);
