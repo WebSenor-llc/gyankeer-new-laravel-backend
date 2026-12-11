@@ -31,6 +31,10 @@ class LeaveEncashmentController extends Controller
 
         $company = Company::find($companyId);
 
+        if ($req->input('format') === 'pdf') {
+            return view('payroll.leave-encashment.pdf', compact('rows', 'leaveYear', 'company'));
+        }
+
         return view('payroll.leave-encashment.index', compact('rows', 'leaveYear', 'company'));
     }
 

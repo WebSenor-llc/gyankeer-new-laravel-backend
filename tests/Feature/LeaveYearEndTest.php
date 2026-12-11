@@ -154,6 +154,9 @@ class LeaveYearEndTest extends TestCase
         $this->post(route('payroll.leave-encashment.tds', $enc->encashment_id), ['tds' => 99999])
             ->assertSessionHasErrors('tds');
 
+        $this->get(route('payroll.leave-encashment.index', ['leave_year' => 2026, 'format' => 'pdf']))
+            ->assertOk()->assertSee('PL Encashment Statement')->assertSee('Test Employee')->assertSee('18,000.00');
+
         $svc->processEmployee($e, $run);   // Dec payroll recomputed
         $enc->refresh();
         $this->assertEquals(2000, (float) $enc->tds);

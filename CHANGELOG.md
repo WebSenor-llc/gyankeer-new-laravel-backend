@@ -3,7 +3,7 @@
 ## 2026-12-11 — PL encashment at year end, leave year Jan–Dec
 
 - **PL encashment**: the December payroll pays PL above 30 days at (monthly Basic + DA) ÷ 30 per day. The 30 days carry forward and January adds 20. Example: 50 PL → 20 paid, 30 kept, 50 again in January. 30 or fewer → nothing paid.
-- Paid on a **separate encashment slip**, not on the salary slip. See **Payroll › PL Encashment** (statement, CSV, per-employee slip), or the link on the December salary run.
+- Paid on a **separate encashment slip**, not on the salary slip. See **Payroll › PL Encashment** (statement, CSV, PDF, per-employee slip), or the link on the December salary run.
 - **CL / SL** lapse to 0 on 31 Dec (not paid). The new year opens at the leave type's yearly quota (CL = 10).
 - **TDS on encashment** is entered by HR per employee on the statement; net = amount − TDS. Recomputing December payroll keeps the TDS entered.
 - Applies to **Staff and Sub-Staff** only. Employees relieved on or before 31 Dec are skipped (exit settlement stays manual).

@@ -23,6 +23,7 @@
                 <button class="tb-btn">Show</button>
             </form>
             <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'format' => 'csv']) }}" class="tb-btn primary" style="background:#16A34A;border-color:#15803D">⬇ CSV</a>
+            <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'format' => 'pdf']) }}" target="_blank" class="tb-btn primary" style="background:#DC2626;border-color:#B91C1C">⬇ Export PDF</a>
         </div>
     </div>
 
