@@ -34,7 +34,7 @@ class RecordLeaveConsumptionBulk extends Command
         {path}
         {--year=}
         {--month=}
-        {--fy=2027}
+        {--fy= : Leave year (default: current)}
         {--dry-run}';
     protected $description = 'Bulk-record leave consumption from a CSV and recompute balances';
 
@@ -49,7 +49,7 @@ class RecordLeaveConsumptionBulk extends Command
             return self::FAILURE;
         }
 
-        $fyDefault = (int) $this->option('fy');
+        $fyDefault = (int) ($this->option('fy') ?: \App\Support\LeaveYear::current());
         $yearOverride  = $this->option('year') !== null ? (int) $this->option('year') : null;
         $monthOverride = $this->option('month') !== null ? (int) $this->option('month') : null;
         $dryRun = (bool) $this->option('dry-run');
@@ -127,8 +127,7 @@ class RecordLeaveConsumptionBulk extends Command
         }
 
         // ── Recompute balances for every touched emp × code ──
-        $fyStartKey = ($fyDefault - 1) * 12 + 4;
-        $fyEndKey   = $fyDefault * 12 + 3;
+        [$fyStartKey, $fyEndKey] = \App\Support\LeaveYear::periodKeys($fyDefault);
         $balancesUpdated = 0;
         $balancesMissing = 0;
 
@@ -152,7 +151,8 @@ class RecordLeaveConsumptionBulk extends Command
                 $accrued = (float) $bal->accrued_ytd;
                 $bal->update([
                     'availed_ytd'     => (string) $consumed,
-                    'closing_balance' => (string) ($opening + $accrued - $consumed),
+                    'closing_balance' => (string) ($opening + $accrued - $consumed
+                        - (float) $bal->encashed_ytd - (float) $bal->lapsed_ytd),
                 ]);
                 $balancesUpdated++;
             }

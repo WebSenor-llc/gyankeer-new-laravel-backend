@@ -35,14 +35,14 @@
 
     $payableDays = (float) ($payslip->payable_days ?? 0);
 
-    // Leave balances — resolved against the payslip's FY (Apr-Dec → next year,
-    // Jan-Mar → same year) so the carry-forward shows correctly after import.
+    // Leave balances — resolved against the payslip's leave year (App\Support\LeaveYear).
     // Balance is AS OF the slip month (opening + accrued − leave_ledger consumed
-    // from FY start through slip month), not the current closing_balance —
-    // otherwise an old slip shows leaves taken in later months.
+    // from leave-year start through slip month), not the current closing_balance —
+    // otherwise an old slip shows leaves taken in later months. Year-end
+    // encashment/lapse is not deducted here (shown on the encashment slip).
     try {
-        $slipFy  = $payslip->period_month >= 4 ? $payslip->period_year + 1 : $payslip->period_year;
-        $fromKey = ($slipFy - 1) * 12 + 4;
+        $slipFy  = \App\Support\LeaveYear::forPeriod((int) $payslip->period_year, (int) $payslip->period_month);
+        $fromKey = \App\Support\LeaveYear::periodKeys($slipFy)[0];
         $toKey   = $payslip->period_year * 12 + $payslip->period_month;
         $balAsOf = function (string $code) use ($emp, $slipFy, $fromKey, $toKey) {
             $bal = \App\Models\LeaveBalance::where('emp_id', $emp->emp_id)

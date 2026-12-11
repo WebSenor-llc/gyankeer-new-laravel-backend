@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-11 — PL encashment at year end, leave year Jan–Dec
+
+- **PL encashment**: the December payroll pays PL above 30 days at (monthly Basic + DA) ÷ 30 per day. The 30 days carry forward and January adds 20. Example: 50 PL → 20 paid, 30 kept, 50 again in January. 30 or fewer → nothing paid.
+- Paid on a **separate encashment slip**, not on the salary slip. See **Payroll › PL Encashment** (statement, CSV, per-employee slip), or the link on the December salary run.
+- **CL / SL** lapse to 0 on 31 Dec (not paid). The new year opens at the leave type's yearly quota.
+- Applies to **Staff and Sub-Staff** only. Employees relieved on or before 31 Dec are skipped (exit settlement stays manual).
+- **New joiners** get pro-rata PL: 20 ÷ 12 per month from the joining month, rounded to 0.5 (a July joiner gets 10).
+- **Leave year is now Jan–Dec** (was Apr–Mar). Existing FY 2026-27 balances become leave year 2026. Leave Balances shows "Leave Year".
+- Leave master: Privilege Leave is now `PL` (was "EL"); Paternity Leave moved to `PAT`.
+- Fixed: closing balance now subtracts encashed and lapsed days (payroll and `leave:record` previously ignored them).
+- Rules live in `config/hreasy.php` → `leave` (`HREASY_PL_RETAIN_DAYS`, `HREASY_PL_ANNUAL_CREDIT`, `HREASY_PL_ENCASH_DIVISOR`, `HREASY_LEAVE_YEAR_START_MONTH`).
+
 ## 2026-11-30 — Arrears paid through payroll
 
 - **Payroll › Arrears** entries are now paid: amount posts to the salary slip of the *Posting* month (earnings, gross, net, CTC), in full, not prorated. Previously entries were saved but never paid.

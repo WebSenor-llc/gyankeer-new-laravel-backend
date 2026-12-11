@@ -6,21 +6,20 @@
     <div class="text-xs text-slate-500 mb-2">Leaves / <span class="text-slate-900 font-semibold">Leave Balances</span></div>
 
     @php
-        $fyLabel = ($fy - 1) . '-' . substr((string)$fy, -2);    // "2026-27"
-        $fyStart = ($fy - 1) . '-04-01';                          // "2026-04-01"
-        $fyEnd   = $fy       . '-03-31';                          // "2027-03-31"
+        $fyLabel = \App\Support\LeaveYear::label($fy);            // "2026"
+        [$fyFrom, $fyTo] = \App\Support\LeaveYear::window($fy);
     @endphp
     <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div>
-            <h1 class="text-xl font-bold">Leave Balances <span class="text-sm font-normal text-slate-500">— FY {{ $fyLabel }}</span></h1>
+            <h1 class="text-xl font-bold">Leave Balances <span class="text-sm font-normal text-slate-500">— Leave Year {{ $fyLabel }}</span></h1>
             <div class="text-xs text-slate-500 mt-1">
-                Period: <strong>1-Apr-{{ $fy-1 }}</strong> to <strong>31-Mar-{{ $fy }}</strong> &nbsp;•&nbsp;
-                Opening = carry-forward from 31-Mar-{{ $fy-1 }}
+                Period: <strong>{{ $fyFrom->format('j-M-Y') }}</strong> to <strong>{{ $fyTo->format('j-M-Y') }}</strong> &nbsp;•&nbsp;
+                Opening = carry-forward from {{ $fyFrom->copy()->subDay()->format('j-M-Y') }} (PL: retained + yearly credit)
             </div>
         </div>
         <div class="flex gap-2 flex-wrap">
             <form method="POST" action="{{ route('leaves.balances.import') }}" class="inline"
-                  onsubmit="return confirm('Re-import the 31-Mar-2026 closing balances from CSV?\nThese become the opening for FY 2026-27.\nExisting FY {{ $fyLabel }} rows will be refreshed (availed YTD reset to 0).')">
+                  onsubmit="return confirm('Re-import the 31-Mar-2026 closing balances from CSV?\nThese become the opening for leave year 2026.\nExisting leave-year {{ $fyLabel }} rows will be refreshed (availed YTD reset to 0).')">
                 @csrf
                 <button class="tb-btn primary" style="background:#7C3AED;border-color:#6D28D9">⬆ Import 31-Mar-2026 CSV</button>
             </form>
@@ -38,7 +37,7 @@
     {{-- Diagnostic strip: shows what's actually in leave_balances for this FY,
          so it's obvious whether the import ran and which filter is hiding data. --}}
     <div class="mb-3 rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-sm text-blue-900 flex items-center gap-4 flex-wrap">
-        <div><strong>{{ $totalForFy }}</strong> total leave_balances row(s) in FY {{ $fyLabel }}.</div>
+        <div><strong>{{ $totalForFy }}</strong> total leave_balances row(s) in leave year {{ $fyLabel }}.</div>
         <div><strong>{{ $rows->count() }}</strong> employee(s) shown after group filter.</div>
         @if($totalForFy === 0)
             <div class="text-red-700 font-semibold">⚠ No data imported yet — click <em>Import 31-Mar-2026 CSV</em> above.</div>
@@ -49,10 +48,10 @@
 
     <form method="GET" class="card p-3 mb-4 flex flex-wrap gap-2 items-end">
         <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Financial Year</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Leave Year</label>
             <select name="fy" class="border border-[var(--line)] rounded p-2 text-sm" style="width:130px">
-                @foreach([2025, 2026, 2027, 2028] as $opt)
-                    <option value="{{ $opt }}" @selected($opt == $fy)>{{ $opt-1 }}-{{ substr($opt, -2) }}</option>
+                @foreach(range(\App\Support\LeaveYear::current() - 2, \App\Support\LeaveYear::current() + 1) as $opt)
+                    <option value="{{ $opt }}" @selected($opt == $fy)>{{ \App\Support\LeaveYear::label($opt) }}</option>
                 @endforeach
             </select>
         </div>
@@ -115,7 +114,7 @@
                     </tr>
                 @empty
                     <tr><td colspan="13" class="text-center py-6 text-slate-500">
-                        No leave-balance records for FY {{ $fy-1 }}-{{ substr($fy, -2) }}{{ $salaryGroupId ? ' in selected group' : '' }}.
+                        No leave-balance records for leave year {{ $fyLabel }}{{ $salaryGroupId ? ' in selected group' : '' }}.
                         <br><span class="text-xs">Click "Import 31-Mar-2026 CSV" above to seed the balances.</span>
                     </td></tr>
                 @endforelse

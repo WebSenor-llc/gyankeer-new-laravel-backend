@@ -399,8 +399,8 @@ class EmployeeController extends StubController
      * Paid) leave type for the current FY. Upfront-accrual types (CL, SL) get
      * their full annual_quota as opening_balance; monthly-accrual types (EL)
      * start at 0 and grow via accruals. closing = opening + accrued - availed,
-     * matching PayrollEngine's recompute. fy = end-year (Apr-2026..Mar-2027 = 2027),
-     * same convention as LeaveBalanceMar2026Seeder / leaveBalanceJson.
+     * matching PayrollEngine's recompute. fy = leave year (App\Support\LeaveYear,
+     * default calendar Jan–Dec). PL is pro-rated for mid-year joiners.
      *
      * Idempotent via firstOrCreate; failures are logged but never block the
      * employee create.
@@ -408,9 +408,7 @@ class EmployeeController extends StubController
     protected function seedLeaveBalances(Employee $emp): void
     {
         try {
-            $fyStart = (int) config('hreasy.fy_start_month', 4);
-            $now = now();
-            $fy  = $now->month >= $fyStart ? $now->year + 1 : $now->year;
+            $fy  = \App\Support\LeaveYear::current();
 
             $types = LeaveType::where('active_flag', true)
                 ->where('category', 'Annual')
@@ -418,9 +416,20 @@ class EmployeeController extends StubController
                 ->where('annual_quota', '>', 0)
                 ->get();
 
+            $plCode   = (string) config('hreasy.leave.encash.code', 'PL');
+            $plTypes  = (array) config('hreasy.leave.employee_types', []);
+
             foreach ($types as $type) {
                 $upfront = str_contains(strtolower((string) $type->accrual_method), 'upfront');
                 $opening = $upfront ? (string) $type->annual_quota : '0';
+
+                // PL: only Staff/Sub-Staff; mid-year joiner gets annual_credit/12
+                // per month from the joining month to year end, rounded to 0.5
+                // (July joiner → 6 × 1.67 = 10).
+                if ($type->leave_code === $plCode) {
+                    if (!in_array((string) $emp->employee_type, $plTypes, true)) continue;
+                    $opening = (string) $this->proRataPl($emp, $fy);
+                }
 
                 LeaveBalance::firstOrCreate(
                     [
@@ -445,6 +454,20 @@ class EmployeeController extends StubController
         } catch (\Throwable $ex) {
             \Log::warning("Leave-balance seed failed for emp #{$emp->emp_id}: " . $ex->getMessage());
         }
+    }
+
+    /** Pro-rata PL for a joiner in leave year $fy (whole year if joined earlier). */
+    protected function proRataPl(Employee $emp, int $fy): float
+    {
+        $credit = (float) config('hreasy.leave.encash.annual_credit', 20);
+        [$from, $to] = \App\Support\LeaveYear::window($fy);
+        $doj = $emp->date_of_joining ? \Carbon\Carbon::parse($emp->date_of_joining) : now();
+        if ($doj->lt($from)) return $credit;
+        if ($doj->gt($to))   return 0.0;
+
+        $months = ($to->year * 12 + $to->month) - ($doj->year * 12 + $doj->month) + 1;
+
+        return round($credit / 12 * $months * 2) / 2;
     }
 
     public function edit($empId)

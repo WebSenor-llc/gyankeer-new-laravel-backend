@@ -43,9 +43,9 @@ class LeaveBalanceMar2026Seeder extends Seeder
         $blank    = 0;   // CSV rows missing emp_id or code
         $orphanIds = [];
 
-        // FY 2026-27 — i.e., 01-Apr-2026 to 31-Mar-2027. Store as the FY-end
-        // year (2027) to match the existing fy convention.
-        $fy = 2027;
+        // Leave year 2026 (calendar Jan–Dec; leave year moved off FY on
+        // 2026-12-11). These 31-Mar-2026 closings are its opening.
+        $fy = 2026;
 
         // Pre-fetch employee lookup so we resolve company_id + name once.
         // We DO NOT skip unknown employees anymore — the leave balance is

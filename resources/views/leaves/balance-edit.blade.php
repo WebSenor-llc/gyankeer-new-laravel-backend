@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="p-4">
-    @php $fyLabel = ($fy - 1) . '-' . substr((string)$fy, -2); @endphp
+    @php $fyLabel = \App\Support\LeaveYear::label($fy); @endphp
 
     <div class="text-xs text-slate-500 mb-2">
         Leaves / <a href="{{ route('leaves.balances', ['fy' => $fy]) }}" class="hover:underline">Leave Balances</a>
@@ -13,7 +13,7 @@
     <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div>
             <h1 class="text-xl font-bold">Edit Leave Balance
-                <span class="text-sm font-normal text-slate-500">— FY {{ $fyLabel }}</span>
+                <span class="text-sm font-normal text-slate-500">— Leave Year {{ $fyLabel }}</span>
             </h1>
             <div class="text-xs text-slate-500 mt-1">
                 Emp <span class="font-mono">#{{ $empId }}</span> — <strong>{{ $empName }}</strong>

@@ -21,7 +21,7 @@ class LeaveBalanceController extends Controller
     {
         $cid           = (int) session('active_company_id', 0);
         $salaryGroupId = (int) $req->input('salary_group_id', 0);
-        $fy            = (int) $req->input('fy', 2027);    // FY-end year — 2027 = Apr-2026 .. Mar-2027
+        $fy            = (int) $req->input('fy', \App\Support\LeaveYear::current());    // leave year (calendar by default)
         $format        = strtolower($req->input('format', ''));
 
         // Pull EVERY leave_balance row for the FY. We deliberately don't
@@ -113,7 +113,7 @@ class LeaveBalanceController extends Controller
             $r['sl_opening'], $r['sl_availed'], $r['sl_closing'],
         ])->all();
 
-        $fyLabel = ($fy - 1) . '-' . substr((string)$fy, -2);
+        $fyLabel = \App\Support\LeaveYear::label($fy);
         $stem    = "leave-balances-{$fyLabel}";
 
         if ($format === 'csv') {
@@ -163,7 +163,7 @@ class LeaveBalanceController extends Controller
     public function edit(Request $req, $empId)
     {
         $empId = (int) $empId;
-        $fy    = (int) $req->input('fy', 2027);
+        $fy    = (int) $req->input('fy', \App\Support\LeaveYear::current());
 
         $emp = Employee::with('salary_group')->where('emp_id', $empId)->first();
 
@@ -191,7 +191,7 @@ class LeaveBalanceController extends Controller
     public function update(Request $req, $empId)
     {
         $empId = (int) $empId;
-        $fy    = (int) $req->input('fy', 2027);
+        $fy    = (int) $req->input('fy', \App\Support\LeaveYear::current());
 
         $emp     = Employee::where('emp_id', $empId)->first();
         $rows    = $req->input('rows', []);   // [leave_code => [opening, accrued, availed, encashed, lapsed]]
@@ -243,7 +243,7 @@ class LeaveBalanceController extends Controller
 
     /**
      * Run the LeaveBalanceMar2026Seeder on demand from the UI. Wipes any
-     * existing FY 2027 rows first so re-imports are clean.
+     * existing leave-year 2026 rows first so re-imports are clean.
      */
     public function import(Request $req)
     {

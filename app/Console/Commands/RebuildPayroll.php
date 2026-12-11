@@ -39,6 +39,7 @@ class RebuildPayroll extends Command
         'payslips','salary_runs','salary_transactions',
         'pf_ecr_records','esi_records','pt_records','lwf_records',
         'tds_records','form24q_records','bonus_provisions','gratuity_register',
+        'leave_encashments',
     ];
 
     public function handle(PayrollEngine $engine): int

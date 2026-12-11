@@ -583,6 +583,14 @@ class PayrollEngine
             \Log::warning("LeaveLedger update skipped for emp {$e->emp_id}: " . $ex->getMessage());
         }
 
+        // ── Leave year-end (Dec run): PL encashment on its own slip, CL/SL
+        // lapse, next year's balances opened. Never touches this payslip.
+        try {
+            app(LeaveYearEndService::class)->processEmployee($e, $run);
+        } catch (\Throwable $ex) {
+            \Log::warning("Leave year-end skipped for emp {$e->emp_id}: " . $ex->getMessage());
+        }
+
         return $payslip;
     }
 
@@ -641,7 +649,7 @@ class PayrollEngine
      * Called from computeForEmployee. Re-running for the same period UPDATES
      * the same ledger row (unique key), so balances never double-decrement.
      *
-     * FY end-year convention: Apr-2026 → Mar-2027 wage period belongs to FY 2027.
+     * Leave year per App\Support\LeaveYear (default calendar: Jan..Dec 2026 = 2026).
      */
     protected function applyLeaveLedger(Employee $e, SalaryRun $run): void
     {
@@ -651,8 +659,8 @@ class PayrollEngine
         $year  = (int) $run->period_year;
         $month = (int) $run->period_month;
 
-        // FY year-end: Apr-Dec → next year; Jan-Mar → same year.
-        $fy = $month >= 4 ? ($year + 1) : $year;
+        $fy = \App\Support\LeaveYear::forPeriod($year, $month);
+        [$fyFromKey, $fyToKey] = \App\Support\LeaveYear::periodKeys($fy);
 
         $att = \App\Models\AttendanceSummary::where('emp_id', $e->emp_id)
             ->where('period_year', $year)
@@ -685,22 +693,12 @@ class PayrollEngine
                 ]
             );
 
-            // Recompute closing balance for this employee+code+fy from
-            // opening + accrued − SUM(ledger consumed in this FY)
-            // FY 2027 = Apr-2026 .. Mar-2027.
-            $fyStart = \Carbon\Carbon::createFromDate($fy - 1, 4, 1);
-            $fyEnd   = \Carbon\Carbon::createFromDate($fy, 3, 31);
-
+            // Recompute closing balance for this employee+code+leave year from
+            // opening + accrued − SUM(ledger consumed in the year) − encashed − lapsed
             $consumed = (float) \DB::table('leave_ledger')
                 ->where('emp_id', $e->emp_id)
                 ->where('leave_code', $code)
-                ->where(function ($q) use ($fyStart, $fyEnd) {
-                    $q->whereBetween('period_year', [$fyStart->year, $fyEnd->year])
-                      ->whereRaw('(period_year * 12 + period_month) BETWEEN ? AND ?', [
-                          $fyStart->year * 12 + $fyStart->month,
-                          $fyEnd->year   * 12 + $fyEnd->month,
-                      ]);
-                })
+                ->whereRaw('(period_year * 12 + period_month) BETWEEN ? AND ?', [$fyFromKey, $fyToKey])
                 ->sum('days_consumed');
 
             $bal = \App\Models\LeaveBalance::withTrashed()
@@ -712,7 +710,8 @@ class PayrollEngine
 
             $opening = (float) ($bal->opening_balance ?? 0);
             $accrued = (float) ($bal->accrued_ytd     ?? 0);
-            $closing = $opening + $accrued - $consumed;
+            $closing = $opening + $accrued - $consumed
+                - (float) ($bal->encashed_ytd ?? 0) - (float) ($bal->lapsed_ytd ?? 0);
 
             $bal->update([
                 'availed_ytd'       => (string) $consumed,

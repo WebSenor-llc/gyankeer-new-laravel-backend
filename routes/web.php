@@ -121,6 +121,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get   ('/payslips/bulk-print',                          [PayslipController::class,'bulkPrint'])->name('payslips.bulk');
         Route::get   ('/payslips/{empId}/{year}/{month}',              [PayslipController::class,'show'])     ->name('payslips.show');
         Route::get   ('/payslips/{empId}/{year}/{month}/print',        [PayslipController::class,'printable'])->name('payslips.print');
+
+        // Year-end PL encashment — statement + separate slip (not on salary payslip)
+        Route::get   ('/leave-encashment',              [\App\Http\Controllers\LeaveEncashmentController::class,'index'])->name('leave-encashment.index');
+        Route::get   ('/leave-encashment/{id}/slip',    [\App\Http\Controllers\LeaveEncashmentController::class,'slip'])->whereNumber('id')->name('leave-encashment.slip');
     });
 
     Route::resource('incentives', IncentiveController::class);

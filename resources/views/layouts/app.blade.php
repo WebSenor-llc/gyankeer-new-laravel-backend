@@ -72,7 +72,7 @@
             $isAttendance = request()->routeIs('attendance.*','leave.*');
             $isPayroll    = request()->routeIs(
                 'manage-salary.*','salary-components.*','salary-groups.*','banks.*',
-                'payroll.generate','payroll.payslips.*','payroll.runs.*','payroll.transactions',
+                'payroll.generate','payroll.payslips.*','payroll.runs.*','payroll.transactions','payroll.leave-encashment.*',
                 'reports.complete-salary','incentives.*','arrears.*','deductions.*','overtime-sheet'
             );
             $isReports    = request()->routeIs('reports.salary-sheet','reports.salary-slip','reports.hr-letters','reports.bank-sheet','reports.increment','reports.headcount','reports.exit');
@@ -97,6 +97,7 @@
                     <a href="{{ route('payroll.generate') }}"         class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('payroll.generate') ? 'active' : '' }}">Salary Generation (by Group)</a>
                     <a href="{{ route('payroll.payslips.index') }}"   class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('payroll.payslips.*') ? 'active' : '' }}">Payslips</a>
                     <a href="{{ route('payroll.runs.index') }}"       class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('payroll.runs.*') ? 'active' : '' }}">Salary Runs (history)</a>
+                    <a href="{{ route('payroll.leave-encashment.index') }}" class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('payroll.leave-encashment.*') ? 'active' : '' }}">PL Encashment</a>
                     <a href="{{ route('reports.complete-salary') }}"  class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('reports.complete-salary') ? 'active' : '' }}">Salary Simulation</a>
                     <a href="{{ route('incentives.index') }}"         class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('incentives.*') ? 'active' : '' }}">Incentives</a>
                     <a href="{{ route('arrears.index') }}"            class="block py-1.5 hover:text-[var(--brand)] {{ request()->routeIs('arrears.*') ? 'active' : '' }}">Arrears</a>

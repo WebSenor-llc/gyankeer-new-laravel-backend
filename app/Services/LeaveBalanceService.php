@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\LeaveApplication;
 use App\Models\LeaveBalance;
 use App\Models\LeaveType;
+use App\Support\LeaveYear;
 use Carbon\Carbon;
 
 /**
@@ -27,22 +28,16 @@ use Carbon\Carbon;
  */
 class LeaveBalanceService
 {
-    /** FY end-year — 2027 = Apr-2026 .. Mar-2027. */
+    /** Current leave year (leave_balances.fy) — see App\Support\LeaveYear. */
     public function fy(?Carbon $on = null): int
     {
-        $fyStart = (int) config('hreasy.company.fy_start_month', 4);
-        $on ??= now();
-
-        return $on->month >= $fyStart ? $on->year + 1 : $on->year;
+        return LeaveYear::current($on);
     }
 
-    /** [start, end] Carbon dates of the FY window. */
+    /** [start, end] Carbon dates of the leave year. */
     public function fyWindow(int $fy): array
     {
-        $fyStart = (int) config('hreasy.company.fy_start_month', 4);
-        $start   = Carbon::create($fy - 1, $fyStart, 1)->startOfDay();
-
-        return [$start, $start->copy()->addYear()->subDay()->endOfDay()];
+        return LeaveYear::window($fy);
     }
 
     /** Days of $leaveCode still available to this employee right now. */
