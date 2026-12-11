@@ -38,7 +38,7 @@ class LeaveYearEndTest extends TestCase
     {
         return Employee::create(array_merge([
             'company_id'    => $this->company->company_id,
-            'full_name'     => 'Sunil Kumar',
+            'full_name'     => 'Test Employee',
             'employee_type' => $type,
             'current_basic' => 26000,
             'current_da'    => 4000,
@@ -79,7 +79,7 @@ class LeaveYearEndTest extends TestCase
         $this->assertSame('2026-12-31', $to->toDateString());
     }
 
-    public function test_sunil_50_pl_encashes_20_keeps_30_and_opens_next_year_at_50(): void
+    public function test_50_pl_encashes_20_keeps_30_and_opens_next_year_at_50(): void
     {
         $e = $this->emp();
         $this->bal($e, 'PL', 50);
