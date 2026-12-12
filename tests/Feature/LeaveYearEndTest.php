@@ -163,6 +163,35 @@ class LeaveYearEndTest extends TestCase
         $this->assertEquals(18000, (float) $enc->net_amount);
     }
 
+    public function test_statement_and_pdf_are_salary_group_wise_with_filter(): void
+    {
+        $staff = \App\Models\SalaryGroup::create(['salary_group_name' => 'Staff Group', 'company_id' => $this->company->company_id]);
+        $sub   = \App\Models\SalaryGroup::create(['salary_group_name' => 'Sub Staff Group', 'company_id' => $this->company->company_id]);
+        $svc = app(LeaveYearEndService::class);
+        $run = $this->salaryRun();
+        foreach ([[$staff, 'Alpha One', 50], [$staff, 'Alpha Two', 40], [$sub, 'Beta One', 45]] as [$g, $name, $pl]) {
+            $e = $this->emp('Staff', ['full_name' => $name, 'salary_group_id' => $g->salary_group_id]);
+            $this->bal($e, 'PL', $pl);
+            $svc->processEmployee($e, $run);
+        }
+
+        $this->actingAs(\App\Models\UserRole::create([
+            'username' => 'hr', 'login_email' => 'hr@test.local', 'password' => bcrypt('secret'),
+        ]));
+        session(['active_company_id' => $this->company->company_id]);
+
+        foreach (['html' => null, 'pdf' => 'pdf'] as $fmt) {
+            $this->get(route('payroll.leave-encashment.index', ['leave_year' => 2026, 'format' => $fmt]))
+                ->assertOk()
+                ->assertSeeInOrder(['Staff Group', 'Alpha One', 'Alpha Two', 'Subtotal — Staff Group', '30,000.00',
+                                    'Sub Staff Group', 'Beta One', 'Subtotal — Sub Staff Group', '15,000.00',
+                                    'Grand Total', '45,000.00']);
+        }
+
+        $this->get(route('payroll.leave-encashment.index', ['leave_year' => 2026, 'format' => 'pdf', 'salary_group_id' => $sub->salary_group_id]))
+            ->assertOk()->assertSee('Beta One')->assertDontSee('Alpha One');
+    }
+
     public function test_worker_non_december_and_relieved_are_skipped(): void
     {
         $svc = app(LeaveYearEndService::class);

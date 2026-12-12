@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\LeaveEncashment;
+use App\Models\SalaryGroup;
 use App\Support\LeaveYear;
 use Illuminate\Http\Request;
 
@@ -16,26 +17,38 @@ class LeaveEncashmentController extends Controller
 {
     public function index(Request $req)
     {
-        $companyId = (int) session('active_company_id');
-        $leaveYear = (int) $req->input('leave_year', LeaveYear::current());
+        $companyId     = (int) session('active_company_id');
+        $leaveYear     = (int) $req->input('leave_year', LeaveYear::current());
+        $salaryGroupId = $req->integer('salary_group_id') ?: null;
 
-        $rows = LeaveEncashment::with('emp.department', 'emp.designation')
+        $rows = LeaveEncashment::with('emp.department', 'emp.designation', 'emp.salary_group')
             ->where('company_id', $companyId)
             ->where('leave_year', $leaveYear)
-            ->orderBy('emp_id')
-            ->get();
+            ->when($salaryGroupId, fn ($q) => $q->whereHas('emp', fn ($e) => $e->where('salary_group_id', $salaryGroupId)))
+            ->get()
+            ->sortBy(fn ($r) => [self::groupName($r), $r->emp_id])
+            ->values();
+
+        // Salary-group wise: [group name => rows], each group gets a subtotal
+        $grouped = $rows->groupBy(fn ($r) => self::groupName($r));
 
         if ($req->input('format') === 'csv') {
             return $this->csv($rows, $leaveYear);
         }
 
-        $company = Company::find($companyId);
+        $company      = Company::find($companyId);
+        $salaryGroups = SalaryGroup::where('company_id', $companyId)->orderBy('salary_group_name')
+            ->pluck('salary_group_name', 'salary_group_id');
+        $groupLabel   = $salaryGroupId ? ($salaryGroups[$salaryGroupId] ?? null) : null;
 
-        if ($req->input('format') === 'pdf') {
-            return view('payroll.leave-encashment.pdf', compact('rows', 'leaveYear', 'company'));
-        }
+        $view = $req->input('format') === 'pdf' ? 'payroll.leave-encashment.pdf' : 'payroll.leave-encashment.index';
 
-        return view('payroll.leave-encashment.index', compact('rows', 'leaveYear', 'company'));
+        return view($view, compact('rows', 'grouped', 'leaveYear', 'company', 'salaryGroups', 'salaryGroupId', 'groupLabel'));
+    }
+
+    public static function groupName(LeaveEncashment $r): string
+    {
+        return (string) ($r->emp->salary_group->salary_group_name ?? 'No Salary Group');
     }
 
     public function slip(int $id)
@@ -62,7 +75,7 @@ class LeaveEncashmentController extends Controller
 
     protected function csv($rows, int $leaveYear)
     {
-        $headers = ['Emp ID', 'Name', 'Department', 'PL Balance', 'Retained', 'Encashed Days',
+        $headers = ['Salary Group', 'Emp ID', 'Name', 'Department', 'PL Balance', 'Retained', 'Encashed Days',
             'Monthly Basic', 'Monthly DA', 'Divisor', 'Per Day', 'Amount', 'TDS', 'Net'];
 
         return response()->streamDownload(function () use ($rows, $headers) {
@@ -71,7 +84,7 @@ class LeaveEncashmentController extends Controller
             fputcsv($h, $headers);
             foreach ($rows as $r) {
                 fputcsv($h, [
-                    $r->emp_id, $r->emp->full_name ?? '', $r->emp->department->dept_name ?? '',
+                    self::groupName($r), $r->emp_id, $r->emp->full_name ?? '', $r->emp->department->dept_name ?? '',
                     $r->balance_days, $r->retain_days, $r->encash_days,
                     $r->monthly_basic, $r->monthly_da, $r->divisor, $r->per_day_rate,
                     $r->amount, $r->tds, $r->net_amount,
