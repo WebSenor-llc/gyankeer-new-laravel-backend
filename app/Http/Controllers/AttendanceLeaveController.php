@@ -1104,9 +1104,9 @@ class AttendanceLeaveController extends Controller
         if ($cid) $q->where('company_id', $cid);
         if ($req->filled('status')) $q->where('approval_status', $req->status);
         if ($req->filled('emp_id'))  $q->where('emp_id', $req->emp_id);
-        if ($req->filled('month')) {
-            $m = \Carbon\Carbon::parse($req->month . '-01');
-            $q->whereYear('from_date', $m->year)->whereMonth('from_date', $m->month);
+        // Only accept YYYY-MM; browsers without type=month support send free text.
+        if ($req->filled('month') && preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', (string) $req->month, $mm)) {
+            $q->whereYear('from_date', (int) $mm[1])->whereMonth('from_date', (int) $mm[2]);
         }
         $records = $q->orderByDesc('applied_at')->paginate(50)->appends($req->query());
 
