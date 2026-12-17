@@ -192,6 +192,28 @@ class LeaveYearEndTest extends TestCase
             ->assertOk()->assertSee('Beta One')->assertDontSee('Alpha One');
     }
 
+    public function test_leave_balances_page_and_csv_show_encashed_and_lapsed(): void
+    {
+        $e = $this->emp('Staff', ['full_name' => 'Gamma One']);
+        $this->bal($e, 'PL', 50, 4);
+        $this->bal($e, 'CL', 9, 6.5);
+        app(LeaveYearEndService::class)->processEmployee($e, $this->salaryRun());
+
+        $this->actingAs(\App\Models\UserRole::create([
+            'username' => 'hr', 'login_email' => 'hr@test.local', 'password' => bcrypt('secret'),
+        ]));
+        session(['active_company_id' => $this->company->company_id]);
+
+        // CL 9 − 6.5 = 2.5 lapsed → 0; PL 50 − 4 = 46 → 16 encashed → 30
+        $this->get(route('leaves.balances', ['fy' => 2026]))
+            ->assertOk()->assertSee('Encashed')->assertSee('Lapsed')
+            ->assertSeeInOrder(['Gamma One', '9', '6.5', '2.5', '0', '50', '4', '16', '30']);
+
+        $csv = $this->get(route('leaves.balances', ['fy' => 2026, 'format' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"CL Availed","CL Lapsed","CL Closing","PL Opening","PL Availed","PL Encashed","PL Closing"', $csv);
+        $this->assertMatchesRegularExpression('/Gamma One.*,9,6\.5,2\.5,0,50,4,16,30,/', $csv);
+    }
+
     public function test_worker_non_december_and_relieved_are_skipped(): void
     {
         $svc = app(LeaveYearEndService::class);

@@ -14,7 +14,8 @@
             <h1 class="text-xl font-bold">Leave Balances <span class="text-sm font-normal text-slate-500">— Leave Year {{ $fyLabel }}</span></h1>
             <div class="text-xs text-slate-500 mt-1">
                 Period: <strong>{{ $fyFrom->format('j-M-Y') }}</strong> to <strong>{{ $fyTo->format('j-M-Y') }}</strong> &nbsp;•&nbsp;
-                Opening = carry-forward from {{ $fyFrom->copy()->subDay()->format('j-M-Y') }} (PL: retained + yearly credit)
+                Opening = carry-forward from {{ $fyFrom->copy()->subDay()->format('j-M-Y') }} (PL: retained + yearly credit) &nbsp;•&nbsp;
+                Closing = Opening − Availed − Encashed/Lapsed (set by the {{ \DateTime::createFromFormat('!m', \App\Support\LeaveYear::endMonth())->format('F') }} payroll)
             </div>
         </div>
         <div class="flex gap-2 flex-wrap">
@@ -78,15 +79,15 @@
                     <th rowspan="2">Emp ID</th>
                     <th rowspan="2">Name</th>
                     <th rowspan="2">Salary Group</th>
-                    <th colspan="3" class="text-center" style="background:#FEF3C7">Casual Leave (CL)</th>
-                    <th colspan="3" class="text-center" style="background:#DBEAFE">Privilege Leave (PL)</th>
-                    <th colspan="3" class="text-center" style="background:#FCE7F3">Sick Leave (SL)</th>
+                    <th colspan="4" class="text-center" style="background:#FEF3C7">Casual Leave (CL)</th>
+                    <th colspan="4" class="text-center" style="background:#DBEAFE">Privilege Leave (PL)</th>
+                    <th colspan="4" class="text-center" style="background:#FCE7F3">Sick Leave (SL)</th>
                     <th rowspan="2"></th>
                 </tr>
                 <tr>
-                    <th class="text-right">Opening</th><th class="text-right">Availed</th><th class="text-right">Closing</th>
-                    <th class="text-right">Opening</th><th class="text-right">Availed</th><th class="text-right">Closing</th>
-                    <th class="text-right">Opening</th><th class="text-right">Availed</th><th class="text-right">Closing</th>
+                    <th class="text-right">Opening</th><th class="text-right">Availed</th><th class="text-right" title="Lapsed at year end (not paid)">Lapsed</th><th class="text-right">Closing</th>
+                    <th class="text-right">Opening</th><th class="text-right">Availed</th><th class="text-right" title="Paid on the PL encashment slip at year end">Encashed</th><th class="text-right">Closing</th>
+                    <th class="text-right">Opening</th><th class="text-right">Availed</th><th class="text-right" title="Lapsed at year end (not paid)">Lapsed</th><th class="text-right">Closing</th>
                 </tr>
             </thead>
             <tbody>
@@ -100,12 +101,15 @@
                         <td class="text-xs">{{ $r['group'] }}</td>
                         <td class="text-right">{{ $fmt($r['cl_opening']) }}</td>
                         <td class="text-right">{{ $fmt($r['cl_availed']) }}</td>
+                        <td class="text-right {{ $r['cl_lapsed'] > 0 ? 'text-amber-700' : 'text-slate-400' }}">{{ $fmt($r['cl_lapsed']) }}</td>
                         <td class="text-right font-bold">{{ $fmt($r['cl_closing']) }}</td>
                         <td class="text-right">{{ $fmt($r['pl_opening']) }}</td>
                         <td class="text-right">{{ $fmt($r['pl_availed']) }}</td>
+                        <td class="text-right {{ $r['pl_encashed'] > 0 ? 'text-amber-700' : 'text-slate-400' }}">{{ $fmt($r['pl_encashed']) }}</td>
                         <td class="text-right font-bold">{{ $fmt($r['pl_closing']) }}</td>
                         <td class="text-right">{{ $fmt($r['sl_opening']) }}</td>
                         <td class="text-right">{{ $fmt($r['sl_availed']) }}</td>
+                        <td class="text-right {{ $r['sl_lapsed'] > 0 ? 'text-amber-700' : 'text-slate-400' }}">{{ $fmt($r['sl_lapsed']) }}</td>
                         <td class="text-right font-bold">{{ $fmt($r['sl_closing']) }}</td>
                         <td class="text-center">
                             <a href="{{ route('leaves.balances.edit', ['empId' => $r['emp_id'], 'fy' => $fy]) }}"
@@ -113,7 +117,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="13" class="text-center py-6 text-slate-500">
+                    <tr><td colspan="16" class="text-center py-6 text-slate-500">
                         No leave-balance records for leave year {{ $fyLabel }}{{ $salaryGroupId ? ' in selected group' : '' }}.
                         <br><span class="text-xs">Click "Import 31-Mar-2026 CSV" above to seed the balances.</span>
                     </td></tr>
