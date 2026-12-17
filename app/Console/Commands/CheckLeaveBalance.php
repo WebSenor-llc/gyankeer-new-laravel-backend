@@ -16,16 +16,16 @@ use Illuminate\Support\Facades\DB;
  */
 class CheckLeaveBalance extends Command
 {
-    protected $signature = 'leave:check {emp} {--fy=2027}';
+    protected $signature = 'leave:check {emp} {--fy= : Leave year (default: current)}';
     protected $description = 'Inspect leave balances + ledger for one employee';
 
     public function handle(): int
     {
         $emp = (int) $this->argument('emp');
-        $fy  = (int) $this->option('fy');
+        $fy  = (int) ($this->option('fy') ?: \App\Support\LeaveYear::current());
 
         $this->line("");
-        $this->info("=== Employee {$emp}  (FY " . ($fy - 1) . "-" . substr($fy, -2) . ") ===");
+        $this->info("=== Employee {$emp}  (Leave year " . \App\Support\LeaveYear::label($fy) . ") ===");
 
         $this->line("");
         $this->line("— Leave balances —");
@@ -61,8 +61,7 @@ class CheckLeaveBalance extends Command
 
         $this->line("");
         $this->line("— Sum check (should equal availed_ytd above) —");
-        $fyStartKey = ($fy - 1) * 12 + 4;
-        $fyEndKey   = $fy * 12 + 3;
+        [$fyStartKey, $fyEndKey] = \App\Support\LeaveYear::periodKeys($fy);
         foreach (['CL', 'PL', 'SL'] as $code) {
             $sum = (float) DB::table('leave_ledger')
                 ->where('emp_id', $emp)

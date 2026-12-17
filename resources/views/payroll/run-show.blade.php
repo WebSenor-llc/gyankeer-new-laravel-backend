@@ -45,6 +45,10 @@
                 <form method="GET" action="{{ route('payroll.runs.bank-file', $run->run_id) }}" class="inline">
                     <button class="tb-btn">Generate Bank File</button>
                 </form>
+                @if((int) $run->period_month === \App\Support\LeaveYear::endMonth())
+                    <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => \App\Support\LeaveYear::forPeriod((int) $run->period_year, (int) $run->period_month)]) }}"
+                       class="tb-btn">PL Encashment Statement</a>
+                @endif
             </div>
         </div>
 

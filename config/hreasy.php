@@ -25,6 +25,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Leave year, PL encashment & year-end lapse
+    |--------------------------------------------------------------------------
+    | year_start_month — leave year start (1 = Jan–Dec calendar year).
+    |                    leave_balances.fy stores the year the leave year ENDS in.
+    | encash           — at year end (last month of leave year, run with that
+    |                    month's payroll) PL above `retain_days` is paid out at
+    |                    (monthly Basic+DA) ÷ `divisor` per day, on a separate
+    |                    encashment slip (not added to the salary payslip).
+    |                    Next year opens with the retained days + `annual_credit`.
+    | lapse_codes      — reset to 0 at year end, never paid; next year opens
+    |                    with the leave type's annual_quota.
+    | employee_types   — employees.employee_type values the year-end applies to.
+    */
+    'leave' => [
+        'year_start_month' => env('HREASY_LEAVE_YEAR_START_MONTH', 1),
+        'employee_types'   => ['Staff', 'Sub-Staff'],
+        'encash' => [
+            'code'          => 'PL',
+            'retain_days'   => env('HREASY_PL_RETAIN_DAYS', 30),
+            'annual_credit' => env('HREASY_PL_ANNUAL_CREDIT', 20),
+            'divisor'       => env('HREASY_PL_ENCASH_DIVISOR', 30),
+        ],
+        'lapse_codes' => ['CL', 'SL'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Provident Fund (EPF Act 1952)
     |--------------------------------------------------------------------------
     */

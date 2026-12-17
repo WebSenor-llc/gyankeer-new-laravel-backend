@@ -24,7 +24,7 @@ class RecordLeaveConsumption extends Command
         {--cl=0 : CL days taken}
         {--pl=0 : PL days taken}
         {--sl=0 : SL days taken}
-        {--fy=2027 : FY end year to update balances under}';
+        {--fy= : Leave year to update balances under (default: current)}';
     protected $description = 'Manually record leaves taken in a month + recompute balance';
 
     public function handle(): int
@@ -66,8 +66,7 @@ class RecordLeaveConsumption extends Command
             );
 
             // Recompute closing for this code in the picked FY
-            $fyStartKey = ($fy - 1) * 12 + 4;
-            $fyEndKey   = $fy * 12 + 3;
+            [$fyStartKey, $fyEndKey] = \App\Support\LeaveYear::periodKeys($fy);
             $consumed = (float) DB::table('leave_ledger')
                 ->where('emp_id', $emp)
                 ->where('leave_code', $code)
@@ -84,7 +83,8 @@ class RecordLeaveConsumption extends Command
                 $accrued = (float) $bal->accrued_ytd;
                 $bal->update([
                     'availed_ytd'     => (string) $consumed,
-                    'closing_balance' => (string) ($opening + $accrued - $consumed),
+                    'closing_balance' => (string) ($opening + $accrued - $consumed
+                        - (float) $bal->encashed_ytd - (float) $bal->lapsed_ytd),
                     'last_applied_date' => \Carbon\Carbon::createFromDate($year, $month, 1)->endOfMonth(),
                 ]);
                 $this->line(sprintf("  %s: month=%.2f total_availed=%.2f closing=%.2f",
