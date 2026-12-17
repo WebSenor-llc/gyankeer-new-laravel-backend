@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 — Exited employees out of payroll list
+
+- **Payroll › Generate**: the employee list, the Excel export and "generate all" now leave out employees relieved before the payroll month, and employees marked Resigned/Exited without a relieving date. Employees relieved during the month stay in for their final salary.
+- **Leave › Record**: the month filter accepts only YYYY-MM; free text from browsers without a month picker no longer errors.
+
 ## 2026-12-11 — PL encashment at year end, leave year Jan–Dec
 
 - **PL encashment**: the December payroll pays PL above 30 days at (monthly Basic + DA) ÷ 30 per day. The 30 days carry forward and January adds 20. Example: 50 PL → 20 paid, 30 kept, 50 again in January. 30 or fewer → nothing paid.

@@ -15,7 +15,7 @@
                 @endforeach
             </select></div>
         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Month</label>
-            <input type="month" name="month" value="{{ request('month') }}" class="border border-[var(--line)] rounded p-2 text-sm"/></div>
+            <input type="month" name="month" value="{{ request('month') }}" pattern="\d{4}-\d{2}" placeholder="YYYY-MM" class="border border-[var(--line)] rounded p-2 text-sm"/></div>
         <div><label class="block text-xs font-semibold text-slate-600 mb-1">Emp ID</label>
             <input type="number" name="emp_id" value="{{ request('emp_id') }}" class="border border-[var(--line)] rounded p-2 text-sm" style="width:90px"/></div>
         <button type="submit" class="tb-btn primary">Filter</button>

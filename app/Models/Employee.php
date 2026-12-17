@@ -112,4 +112,24 @@ class Employee extends Model
     {
         return $this->belongsTo(SalaryGroup::class, 'salary_group_id');
     }
+
+    /**
+     * Employees eligible for payroll in a period: active flag set, and not
+     * relieved before the period starts. Relieved mid/after period stays in
+     * (FNF proration handled by PayrollEngine). Exit status without a
+     * relieving date is treated as gone.
+     */
+    public function scopePayableInPeriod($q, int $year, int $month)
+    {
+        $periodStart = \Carbon\Carbon::create($year, $month, 1)->toDateString();
+
+        return $q->where('active_flag', true)
+            ->where(function ($w) use ($periodStart) {
+                $w->where(function ($n) {
+                    $n->whereNull('date_of_relieving')
+                      ->where(fn ($s) => $s->whereNull('employment_status')
+                          ->orWhereNotIn('employment_status', ['Resigned', 'Exited']));
+                })->orWhereDate('date_of_relieving', '>=', $periodStart);
+            });
+    }
 }

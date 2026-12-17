@@ -52,7 +52,7 @@ class SalaryRunController extends Controller
         if ($req->input('export') && $companyId && $req->filled('salary_group_id')) {
             $singleGid = (int) $req->input('salary_group_id');
             $exportEmps = \App\Models\Employee::with(['department','salary_group'])
-                ->where('active_flag', true)
+                ->payableInPeriod($year, $month)
                 ->where('company_id', $companyId)
                 ->where('salary_group_id', $singleGid)
                 ->when($req->input('selected_emp_ids'),
@@ -74,7 +74,7 @@ class SalaryRunController extends Controller
         $previewLoaded = false;
         if ($req->boolean('get_list') && $companyId && count($salaryGroupIds) > 0) {
             $employees = \App\Models\Employee::with(['department','salary_group'])
-                ->where('active_flag', true)
+                ->payableInPeriod($year, $month)
                 ->where('company_id', $companyId)
                 ->whereIn('salary_group_id', $salaryGroupIds)
                 ->orderBy('emp_id')->get();
@@ -693,7 +693,7 @@ class SalaryRunController extends Controller
         $empIds = $req->input('emp_ids', []);
         if (empty($empIds)) {
             // No checkboxes? Fall back to ALL employees in the selected groups
-            $empIds = \App\Models\Employee::where('active_flag', true)
+            $empIds = \App\Models\Employee::payableInPeriod($year, $month)
                 ->where('company_id', $companyId)
                 ->whereIn('salary_group_id', $groupIds)
                 ->pluck('emp_id')->all();
