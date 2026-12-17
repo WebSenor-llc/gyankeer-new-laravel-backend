@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 — Leave Balances shows Encashed and Lapsed
+
+- **Leave › Leave Balances** now has a **PL Encashed** column and **CL / SL Lapsed** columns, so Opening − Availed − Encashed/Lapsed = Closing is visible after the December payroll. Non-zero values are highlighted.
+- CSV / Excel export includes the same columns.
+
 ## 2026-12-17 — Exited employees out of payroll list
 
 - **Payroll › Generate**: the employee list, the Excel export and "generate all" now leave out employees relieved before the payroll month, and employees marked Resigned/Exited without a relieving date. Employees relieved during the month stay in for their final salary.

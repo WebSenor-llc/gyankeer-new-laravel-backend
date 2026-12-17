@@ -67,12 +67,15 @@ class LeaveBalanceController extends Controller
                 'sgid'         => $e?->salary_group_id ?? 0,
                 'cl_opening'   => (float) ($cl->opening_balance ?? 0),
                 'cl_availed'   => (float) ($cl->availed_ytd ?? 0),
+                'cl_lapsed'    => (float) ($cl->lapsed_ytd ?? 0),
                 'cl_closing'   => (float) ($cl->closing_balance ?? 0),
                 'pl_opening'   => (float) ($pl->opening_balance ?? 0),
                 'pl_availed'   => (float) ($pl->availed_ytd ?? 0),
+                'pl_encashed'  => (float) ($pl->encashed_ytd ?? 0),
                 'pl_closing'   => (float) ($pl->closing_balance ?? 0),
                 'sl_opening'   => (float) ($sl->opening_balance ?? 0),
                 'sl_availed'   => (float) ($sl->availed_ytd ?? 0),
+                'sl_lapsed'    => (float) ($sl->lapsed_ytd ?? 0),
                 'sl_closing'   => (float) ($sl->closing_balance ?? 0),
             ]);
         }
@@ -101,16 +104,16 @@ class LeaveBalanceController extends Controller
     {
         $headers = [
             'Emp ID', 'Name', 'Salary Group',
-            'CL Opening', 'CL Availed', 'CL Closing',
-            'PL Opening', 'PL Availed', 'PL Closing',
-            'SL Opening', 'SL Availed', 'SL Closing',
+            'CL Opening', 'CL Availed', 'CL Lapsed', 'CL Closing',
+            'PL Opening', 'PL Availed', 'PL Encashed', 'PL Closing',
+            'SL Opening', 'SL Availed', 'SL Lapsed', 'SL Closing',
         ];
 
         $data = $rows->map(fn ($r) => [
             $r['emp_id'], $r['name'], $r['group'],
-            $r['cl_opening'], $r['cl_availed'], $r['cl_closing'],
-            $r['pl_opening'], $r['pl_availed'], $r['pl_closing'],
-            $r['sl_opening'], $r['sl_availed'], $r['sl_closing'],
+            $r['cl_opening'], $r['cl_availed'], $r['cl_lapsed'], $r['cl_closing'],
+            $r['pl_opening'], $r['pl_availed'], $r['pl_encashed'], $r['pl_closing'],
+            $r['sl_opening'], $r['sl_availed'], $r['sl_lapsed'], $r['sl_closing'],
         ])->all();
 
         $fyLabel = \App\Support\LeaveYear::label($fy);
