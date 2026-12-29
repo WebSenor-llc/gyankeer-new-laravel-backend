@@ -6,7 +6,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>PL Encashment Statement — {{ $company->company_name ?? '' }} — {{ $label }}</title>
+    <title>PL Encashment {{ $preview ? 'Preview (Estimate)' : 'Statement' }} — {{ $company->company_name ?? '' }} — {{ $label }}</title>
     <style>
         @page { size: A4 landscape; margin: 8mm; }
         * { box-sizing: border-box; }
@@ -39,7 +39,12 @@
 
 <div class="sheet">
     <div class="company">{{ $company->company_name ?? 'Company Name' }}</div>
-    <div class="title">PL Encashment Statement — Leave Year {{ $label }}{{ $groupLabel ? ' — ' . $groupLabel : '' }}</div>
+    <div class="title">PL Encashment {{ $preview ? 'Preview' : 'Statement' }} — Leave Year {{ $label }}{{ $groupLabel ? ' — ' . $groupLabel : '' }}</div>
+    @if($preview)
+        <div style="text-align:center;margin:6px 0;padding:6px;border:2px solid #B45309;color:#B45309;font-weight:bold;font-size:13px">
+            ESTIMATE — payroll not generated. Leave counted up to the last payrolled month; Basic + DA as on {{ now()->format('j-M-Y') }}; TDS 0.
+        </div>
+    @endif
     <div class="meta">
         Paid with {{ $endMonth }} payroll, separate from salary &nbsp;•&nbsp;
         PL above {{ config('hreasy.leave.encash.retain_days') }} days &nbsp;•&nbsp;
