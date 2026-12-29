@@ -7,7 +7,7 @@
 
     <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div>
-            <h1 class="text-xl font-bold">PL Encashment Statement <span class="text-sm font-normal text-slate-500">— Leave Year {{ \App\Support\LeaveYear::label($leaveYear) }}</span></h1>
+            <h1 class="text-xl font-bold">PL Encashment {{ $preview ? 'Preview' : 'Statement' }} <span class="text-sm font-normal text-slate-500">— Leave Year {{ \App\Support\LeaveYear::label($leaveYear) }}</span></h1>
             <div class="text-xs text-slate-500 mt-1">
                 PL above {{ config('hreasy.leave.encash.retain_days') }} days is paid at (monthly Basic + DA) ÷ {{ config('hreasy.leave.encash.divisor') }} per day.
                 Generated with the {{ \DateTime::createFromFormat('!m', \App\Support\LeaveYear::endMonth())->format('F') }} payroll; paid separately from salary.
@@ -26,12 +26,29 @@
                         <option value="{{ $gid }}" @selected($gid == $salaryGroupId)>{{ $gname }}</option>
                     @endforeach
                 </select>
+                <input type="hidden" name="mode" value="{{ $preview ? 'preview' : 'final' }}">
                 <button class="tb-btn">Show</button>
             </form>
-            <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'salary_group_id' => $salaryGroupId, 'format' => 'csv']) }}" class="tb-btn primary" style="background:#16A34A;border-color:#15803D">⬇ CSV</a>
-            <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'salary_group_id' => $salaryGroupId, 'format' => 'pdf']) }}" target="_blank" class="tb-btn primary" style="background:#DC2626;border-color:#B91C1C">⬇ Export PDF</a>
+            <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'salary_group_id' => $salaryGroupId, 'mode' => $preview ? 'preview' : null, 'format' => 'csv']) }}" class="tb-btn primary" style="background:#16A34A;border-color:#15803D">⬇ CSV</a>
+            <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'salary_group_id' => $salaryGroupId, 'mode' => $preview ? 'preview' : null, 'format' => 'pdf']) }}" target="_blank" class="tb-btn primary" style="background:#DC2626;border-color:#B91C1C">⬇ Export PDF</a>
         </div>
     </div>
+
+    {{-- Final = rows made by the year-end payroll. Preview = estimate now, nothing saved. --}}
+    <div class="flex gap-1 mb-3 text-sm">
+        <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'salary_group_id' => $salaryGroupId]) }}"
+           class="px-3 py-1.5 rounded border {{ $preview ? 'border-[var(--line)] text-slate-600' : 'bg-[var(--brand)] text-white border-[var(--brand)]' }}">Final (from payroll)</a>
+        <a href="{{ route('payroll.leave-encashment.index', ['leave_year' => $leaveYear, 'salary_group_id' => $salaryGroupId, 'mode' => 'preview']) }}"
+           class="px-3 py-1.5 rounded border {{ $preview ? 'bg-amber-500 text-white border-amber-500' : 'border-[var(--line)] text-slate-600' }}">Preview (estimate, no payroll)</a>
+    </div>
+
+    @if($preview)
+        <div class="mb-3 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-sm text-amber-900">
+            <strong>ESTIMATE — payroll not generated.</strong> Nothing is saved.
+            PL balance counts only leave of months already payrolled; Basic + DA as on {{ now()->format('j-M-Y') }}; TDS shown as 0.
+            Final amounts come from the {{ \DateTime::createFromFormat('!m', \App\Support\LeaveYear::endMonth())->format('F') }} payroll.
+        </div>
+    @endif
 
     @if(session('status'))
         <div class="mb-3 rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-800">{{ session('status') }}</div>
@@ -74,6 +91,9 @@
                         <td class="p-2 text-right">{{ number_format($r->monthly_basic + $r->monthly_da, 2) }}</td>
                         <td class="p-2 text-right">{{ number_format($r->per_day_rate, 2) }}</td>
                         <td class="p-2 text-right">{{ number_format($r->amount, 2) }}</td>
+                        @if($preview)
+                        <td class="p-2 text-right text-slate-400">0.00</td>
+                        @else
                         <td class="p-2 text-right">
                             <form method="POST" action="{{ route('payroll.leave-encashment.tds', $r->encashment_id) }}" class="flex gap-1 justify-end">
                                 @csrf
@@ -82,8 +102,9 @@
                                 <button class="tb-btn" title="Save TDS">✓</button>
                             </form>
                         </td>
+                        @endif
                         <td class="p-2 text-right font-semibold">{{ number_format($r->net_amount, 2) }}</td>
-                        <td class="p-2"><a href="{{ route('payroll.leave-encashment.slip', $r->encashment_id) }}" target="_blank" class="text-[var(--brand)] hover:underline">Slip</a></td>
+                        <td class="p-2">@unless($preview)<a href="{{ route('payroll.leave-encashment.slip', $r->encashment_id) }}" target="_blank" class="text-[var(--brand)] hover:underline">Slip</a>@endunless</td>
                     </tr>
                     @endforeach
                     <tr class="border-t border-[var(--line)] bg-slate-50 font-semibold text-slate-700">
@@ -97,8 +118,12 @@
                     </tr>
                 @empty
                     <tr><td colspan="12" class="p-6 text-center text-slate-500">
+                        @if($preview)
+                        No employee has PL above {{ config('hreasy.leave.encash.retain_days') }} days in leave year {{ \App\Support\LeaveYear::label($leaveYear) }}{{ $groupLabel ? ' in ' . $groupLabel : '' }}.
+                        @else
                         No encashment for leave year {{ \App\Support\LeaveYear::label($leaveYear) }}{{ $groupLabel ? ' in ' . $groupLabel : '' }}.
-                        It is generated when the {{ \DateTime::createFromFormat('!m', \App\Support\LeaveYear::endMonth())->format('F') }} payroll runs.
+                        Use <em>Preview</em> to see an estimate before payroll. It is generated when the {{ \DateTime::createFromFormat('!m', \App\Support\LeaveYear::endMonth())->format('F') }} payroll runs.
+                        @endif
                     </td></tr>
                 @endforelse
             </tbody>

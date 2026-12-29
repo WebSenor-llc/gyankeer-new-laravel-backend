@@ -38,16 +38,90 @@ class LeaveYearEndService
 
     public function appliesTo(Employee $e, SalaryRun $run): bool
     {
+        return $this->eligible($e, Carbon::create((int) $run->period_year, (int) $run->period_month, 1)->endOfMonth());
+    }
+
+    /** Staff / Sub-Staff not relieved on or before the leave-year end. */
+    public function eligible(Employee $e, Carbon $yearEnd): bool
+    {
         $types = (array) config('hreasy.leave.employee_types', []);
         if (!in_array((string) $e->employee_type, $types, true)) {
             return false;
         }
-        $yearEnd = Carbon::create((int) $run->period_year, (int) $run->period_month, 1)->endOfMonth();
         if ($e->date_of_relieving && Carbon::parse($e->date_of_relieving)->lte($yearEnd)) {
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * Estimate without payroll: what the year-end would pay if it ran now.
+     * Same maths as the December run, from the balance as ledgered so far
+     * (only payrolled months' leave is deducted) and Basic+DA as on $asOf
+     * (today, clamped into the leave year). Writes nothing; TDS = 0.
+     */
+    public function preview(Employee $e, int $leaveYear, ?Carbon $asOf = null): ?LeaveEncashment
+    {
+        [$from, $to] = LeaveYear::window($leaveYear);
+        if (!$this->eligible($e, $to)) {
+            return null;
+        }
+
+        $code = (string) config('hreasy.leave.encash.code', 'PL');
+        $bal  = $this->balance($e, $code, $leaveYear);
+        if (!$bal) {
+            return null;
+        }
+
+        $asOf = ($asOf ?? now())->copy();
+        $on   = ($asOf->lt($from) ? $from : ($asOf->gt($to) ? $to : $asOf))->toDateString();
+        $calc = $this->calculate($e, $bal, $on);
+        if ($calc['encash_days'] <= 0) {
+            return null;
+        }
+
+        $row = new LeaveEncashment(array_merge($calc, [
+            'company_id'   => $e->company_id,
+            'emp_id'       => $e->emp_id,
+            'leave_year'   => $leaveYear,
+            'leave_code'   => $code,
+            'period_year'  => $to->year,
+            'period_month' => $to->month,
+            'tds'          => 0,
+            'net_amount'   => $calc['amount'],
+            'status'       => 'Preview',
+        ]));
+        $row->setRelation('emp', $e);
+
+        return $row;
+    }
+
+    /**
+     * The year-end PL maths, shared by preview and the December run:
+     * encash = max(0, opening + accrued − availed − retain_days), paid at
+     * (monthly Basic + DA) ÷ divisor per day.
+     */
+    protected function calculate(Employee $e, LeaveBalance $bal, string $on): array
+    {
+        $cfg     = (array) config('hreasy.leave.encash');
+        $retain  = (float) ($cfg['retain_days'] ?? 30);
+        $divisor = max(1, (int) ($cfg['divisor'] ?? 30));
+
+        $before = $this->preYearEnd($bal);
+        $days   = round(max(0.0, $before - $retain), 2);
+        [$basic, $da] = $this->monthlyBasicDa($e, $on);
+
+        return [
+            'balance_days'  => $before,
+            'retain_days'   => $retain,
+            'encash_days'   => $days,
+            'monthly_basic' => $basic,
+            'monthly_da'    => $da,
+            'divisor'       => $divisor,
+            'per_day_rate'  => round(($basic + $da) / $divisor, 4),
+            'amount'        => round(($basic + $da) * $days / $divisor, 2),
+        ];
     }
 
     public function processEmployee(Employee $e, SalaryRun $run): ?LeaveEncashment
@@ -75,17 +149,17 @@ class LeaveYearEndService
     {
         $cfg     = (array) config('hreasy.leave.encash');
         $code    = (string) ($cfg['code'] ?? 'PL');
-        $retain  = (float) ($cfg['retain_days'] ?? 30);
         $credit  = (float) ($cfg['annual_credit'] ?? 20);
-        $divisor = max(1, (int) ($cfg['divisor'] ?? 30));
 
         $bal = $this->balance($e, $code, $leaveYear);
         if (!$bal) {
             return null;
         }
 
-        $before = $this->preYearEnd($bal);
-        $days   = round(max(0.0, $before - $retain), 2);
+        $on     = Carbon::create((int) $run->period_year, (int) $run->period_month, 1)->endOfMonth()->toDateString();
+        $calc   = $this->calculate($e, $bal, $on);
+        $before = $calc['balance_days'];
+        $days   = $calc['encash_days'];
 
         $this->closeRow($bal, encashed: $days, lapsed: 0.0);
         $this->openNextYear($e, $code, $leaveYear + 1, round($before - $days + $credit, 2));
@@ -96,8 +170,7 @@ class LeaveYearEndService
             return null;
         }
 
-        [$basic, $da] = $this->monthlyBasicDa($e, $run);
-        $amount = round(($basic + $da) * $days / $divisor, 2);
+        $amount = $calc['amount'];
 
         // TDS is entered by HR on the statement; keep it across recomputes.
         $tds = (float) (LeaveEncashment::where('emp_id', $e->emp_id)->where('leave_code', $code)
@@ -106,22 +179,15 @@ class LeaveYearEndService
 
         return LeaveEncashment::updateOrCreate(
             ['emp_id' => $e->emp_id, 'leave_code' => $code, 'leave_year' => $leaveYear],
-            [
+            array_merge($calc, [
                 'company_id'    => $e->company_id,
                 'run_id'        => $run->run_id,
                 'period_year'   => $run->period_year,
                 'period_month'  => $run->period_month,
-                'balance_days'  => $before,
-                'retain_days'   => $retain,
-                'encash_days'   => $days,
-                'monthly_basic' => $basic,
-                'monthly_da'    => $da,
-                'divisor'       => $divisor,
-                'per_day_rate'  => round(($basic + $da) / $divisor, 4),
-                'amount'        => $amount,
                 'tds'           => $tds,
                 'net_amount'    => round($amount - $tds, 2),
-            ]
+                'status'        => 'Computed',
+            ])
         );
     }
 
@@ -186,10 +252,9 @@ class LeaveYearEndService
         $row->save();
     }
 
-    /** Full-month Basic and DA as on the last day of the run month. */
-    protected function monthlyBasicDa(Employee $e, SalaryRun $run): array
+    /** Full-month Basic and DA in effect on $on (Y-m-d). */
+    protected function monthlyBasicDa(Employee $e, string $on): array
     {
-        $on = Carbon::create((int) $run->period_year, (int) $run->period_month, 1)->endOfMonth()->toDateString();
 
         $s = SalaryStructure::where('emp_id', $e->emp_id)
             ->where('status', 'Active')

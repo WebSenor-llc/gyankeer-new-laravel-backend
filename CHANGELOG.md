@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 — PL encashment preview without payroll
+
+- **Payroll › PL Encashment** has a **Preview (estimate, no payroll)** tab next to **Final (from payroll)**. It shows what the year-end would pay if it ran now, any time of the year, salary-group wise with subtotals, CSV and PDF.
+- Preview counts only leave of months already payrolled; Basic + DA as on today; TDS shown as 0. Marked **ESTIMATE** on screen and in the PDF.
+- Nothing is saved: no encashment rows, no leave-balance change. Preview and the December payroll use the same calculation, so Preview on 31 Dec matches Final.
+
 ## 2026-12-17 — Leave Balances shows Encashed and Lapsed
 
 - **Leave › Leave Balances** now has a **PL Encashed** column and **CL / SL Lapsed** columns, so Opening − Availed − Encashed/Lapsed = Closing is visible after the December payroll. Non-zero values are highlighted.

@@ -214,6 +214,58 @@ class LeaveYearEndTest extends TestCase
         $this->assertMatchesRegularExpression('/Gamma One.*,9,6\.5,2\.5,0,50,4,16,30,/', $csv);
     }
 
+    public function test_preview_estimates_without_payroll_and_saves_nothing(): void
+    {
+        $staff  = $this->emp('Staff', ['full_name' => 'Delta One']);
+        $this->bal($staff, 'PL', 50, 4);             // 46 ledgered → 16 over 30
+        $this->bal($staff, 'CL', 10, 2);
+        $low    = $this->emp('Sub-Staff', ['full_name' => 'Delta Low']);
+        $this->bal($low, 'PL', 25);                  // ≤30 → not listed
+        $worker = $this->emp('Worker', ['full_name' => 'Delta Worker']);
+        $this->bal($worker, 'PL', 60);               // not Staff/Sub-Staff
+
+        $row = app(LeaveYearEndService::class)->preview($staff, 2026, \Carbon\Carbon::parse('2026-06-15'));
+        $this->assertFalse($row->exists);
+        $this->assertEquals(46, (float) $row->balance_days);
+        $this->assertEquals(16, (float) $row->encash_days);
+        $this->assertEquals(16000.00, (float) $row->amount);      // 30000/30 × 16
+        $this->assertEquals(0, (float) $row->tds);
+
+        $this->actingAs(\App\Models\UserRole::create([
+            'username' => 'hr', 'login_email' => 'hr@test.local', 'password' => bcrypt('secret'),
+        ]));
+        session(['active_company_id' => $this->company->company_id]);
+
+        foreach ([null, 'pdf'] as $fmt) {
+            $this->get(route('payroll.leave-encashment.index', ['leave_year' => 2026, 'mode' => 'preview', 'format' => $fmt]))
+                ->assertOk()->assertSee('ESTIMATE')->assertSee('Delta One')->assertSee('16,000.00')
+                ->assertDontSee('Delta Low')->assertDontSee('Delta Worker');
+        }
+        $this->get(route('payroll.leave-encashment.index', ['leave_year' => 2026]))
+            ->assertOk()->assertDontSee('Delta One');               // Final tab: no payroll yet
+
+        $this->assertSame(0, LeaveEncashment::count());
+        $pl = $this->row($staff, 'PL', 2026);
+        $this->assertEquals(0, (float) $pl->encashed_ytd);
+        $this->assertEquals(46, (float) $pl->closing_balance);
+        $this->assertEquals(0, (float) $this->row($staff, 'CL', 2026)->lapsed_ytd);
+        $this->assertNull($this->row($staff, 'PL', 2027));
+    }
+
+    public function test_preview_matches_december_final(): void
+    {
+        $e = $this->emp();
+        $this->bal($e, 'PL', 47.5, 2);
+        $svc = app(LeaveYearEndService::class);
+
+        $preview = $svc->preview($e, 2026, \Carbon\Carbon::parse('2026-12-31'));
+        $final   = $svc->processEmployee($e, $this->salaryRun());
+
+        foreach (['balance_days', 'encash_days', 'per_day_rate', 'amount'] as $k) {
+            $this->assertEquals((float) $final->$k, (float) $preview->$k, $k);
+        }
+    }
+
     public function test_worker_non_december_and_relieved_are_skipped(): void
     {
         $svc = app(LeaveYearEndService::class);
