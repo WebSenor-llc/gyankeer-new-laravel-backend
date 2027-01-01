@@ -1009,7 +1009,10 @@ class AttendanceLeaveController extends Controller
         // must not be granted paid leave. "Available" accounts for leave already
         // applied this FY that payroll hasn't consumed into the ledger yet.
         $code      = $type?->leave_code;
-        $available = app(\App\Services\LeaveBalanceService::class)->available($emp->emp_id, $code);
+        // Checked against the leave year of the leave's From date, not today's
+        // (a December leave entered in January uses the December year).
+        $available = app(\App\Services\LeaveBalanceService::class)->available(
+            $emp->emp_id, $code, \App\Support\LeaveYear::forPeriod($from->year, $from->month));
         if ($days > $available) {
             $label = $code ?: 'leave';
             return back()->withInput()->withErrors([
@@ -1085,14 +1088,16 @@ class AttendanceLeaveController extends Controller
      * JSON leave balances for one employee in the current FY — consumed by the
      * Apply form to show available balance once an employee is picked.
      */
-    public function leaveBalanceJson($empId)
+    public function leaveBalanceJson(Request $req, $empId)
     {
-        // FY label = end year (e.g. 2027 = Apr-2026 .. Mar-2027).
-        $svc = app(\App\Services\LeaveBalanceService::class);
-        $fy  = $svc->fy();
+        // Balance of the leave year the chosen From date falls in (default today).
+        $svc  = app(\App\Services\LeaveBalanceService::class);
+        $date = rescue(fn () => \Carbon\Carbon::parse((string) $req->query('date')), null, false);
+        $fy   = $req->filled('date') && $date ? \App\Support\LeaveYear::forPeriod($date->year, $date->month) : $svc->fy();
 
         return response()->json([
             'fy'       => $fy,
+            'label'    => \App\Support\LeaveYear::label($fy),
             'balances' => $svc->availableAll((int) $empId, $fy),
         ]);
     }

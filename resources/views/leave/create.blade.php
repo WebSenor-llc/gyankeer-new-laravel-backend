@@ -146,10 +146,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!empId) { resetTypes(); balanceBox.classList.add('hidden'); return; }
         balanceBody.innerHTML = '<span class="text-slate-400">Loading…</span>';
         balanceBox.classList.remove('hidden');
-        fetch(balanceUrl.replace('__ID__', empId), { headers: { 'Accept': 'application/json' } })
+        const fromDate = (document.querySelector('input[name="from_date"]') || {}).value || '';
+        fetch(balanceUrl.replace('__ID__', empId) + '?date=' + encodeURIComponent(fromDate), { headers: { 'Accept': 'application/json' } })
             .then(r => r.json())
             .then(data => {
-                balanceFy.textContent = data.fy ? '(FY ' + (data.fy - 1) + '-' + String(data.fy).slice(-2) + ')' : '';
+                balanceFy.textContent = data.label ? '(Leave Year ' + data.label + ')' : '';
                 gateTypes(data.balances);
                 if (!data.balances || !data.balances.length) {
                     balanceBody.innerHTML = '<span class="text-slate-400">No balance records found.</span>';
@@ -158,8 +159,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 balanceBody.innerHTML = data.balances.map(b =>
                     '<span class="inline-block mr-4 ' + (Number(b.available) <= 0 ? 'text-slate-400' : '') + '"><strong>' +
                     b.leave_code + '</strong>: ' + fmt(Number(b.available)) +
-                    ' available <span class="text-slate-400">(' + fmt(Number(b.availed)) + ' used)</span></span>'
-                ).join('');
+                    ' available <span class="text-slate-400">(' + fmt(Number(b.availed)) + ' used)</span>' +
+                    (b.projected ? '<span class="text-amber-600">*</span>' : '') + '</span>'
+                ).join('') + (data.balances.some(b => b.projected)
+                    ? '<div class="text-xs text-amber-700 mt-1">* Opening estimated: December payroll not generated yet (PL = carried up to {{ config('hreasy.leave.encash.retain_days') }} + {{ config('hreasy.leave.encash.annual_credit') }}, CL/SL = yearly quota).</div>'
+                    : '');
             })
             .catch(() => {
                 resetTypes();
@@ -199,6 +203,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Preselected employee (e.g. after a validation error) — load its balance.
     if (hidden.value) loadBalance(hidden.value);
+
+    // Balance follows the From date's leave year (e.g. Dec leave entered in Jan).
+    const fromInput = document.querySelector('input[name="from_date"]');
+    if (fromInput) fromInput.addEventListener('change', () => { if (hidden.value) loadBalance(hidden.value); });
 
     document.addEventListener('click', e => {
         if (!wrap.contains(e.target)) list.classList.add('hidden');
