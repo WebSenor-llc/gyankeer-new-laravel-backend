@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-01 — Leave balance follows the leave date
+
+- **Leave › Apply**: balance is now shown and checked for the leave year of the **From date**, not today's. From 1 January, a December leave is checked against the 2026 balance (it showed 0 before). The label shows "Leave Year 2026" / "2027" (it said "FY 2026-27").
+- **New year before December payroll**: if December payroll hasn't run yet, the new year's opening is estimated the way the year-end sets it (PL = carried up to 30 + 20, CL/SL = yearly quota), marked with *. Nothing is saved until December payroll runs.
+- **December leave after December payroll**: December leave is checked against the balance before lapse/encashment (e.g. 1 CL left on 31 Dec can still be applied). Regenerate December payroll afterwards so encashment and lapse are recalculated.
+
 ## 2026-12-29 — PL encashment preview without payroll
 
 - **Payroll › PL Encashment** has a **Preview (estimate, no payroll)** tab next to **Final (from payroll)**. It shows what the year-end would pay if it ran now, any time of the year, salary-group wise with subtotals, CSV and PDF.

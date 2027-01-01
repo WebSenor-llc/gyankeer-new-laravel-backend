@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Employee;
 use App\Models\LeaveApplication;
 use App\Models\LeaveBalance;
 use App\Models\LeaveType;
@@ -47,11 +48,7 @@ class LeaveBalanceService
         if ($code === '') return 0.0;
 
         $fy  = $fy ?: $this->fy();
-        $bal = LeaveBalance::where('emp_id', $empId)
-            ->where('fy', $fy)
-            ->where('leave_code', $code)
-            ->first();
-
+        $bal = $this->row($empId, $code, $fy);
         if (!$bal) return 0.0;
 
         return $this->availableFor($bal, $empId, $code, $fy);
@@ -67,6 +64,13 @@ class LeaveBalanceService
     {
         $fy   = $fy ?: $this->fy();
         $rows = LeaveBalance::where('emp_id', $empId)->where('fy', $fy)->get()->keyBy('leave_code');
+
+        // Year not opened yet (December payroll pending): use the opening the
+        // year-end will set, so January leave isn't refused as "0 available".
+        $prevCodes = LeaveBalance::where('emp_id', $empId)->where('fy', $fy - 1)->pluck('leave_code');
+        foreach ($prevCodes->diff($rows->keys()) as $code) {
+            if ($p = $this->projected($empId, (string) $code, $fy)) $rows->put($code, $p);
+        }
 
         $codes = LeaveType::where('active_flag', true)
             ->orderBy('leave_code')
@@ -87,8 +91,23 @@ class LeaveBalanceService
                 'availed'    => (float) ($bal->availed_ytd ?? 0),
                 'closing'    => (float) ($bal->closing_balance ?? 0),
                 'available'  => $bal ? $this->availableFor($bal, $empId, (string) $code, $fy) : 0.0,
+                'projected'  => $bal && !$bal->exists,
             ];
         })->all();
+    }
+
+    /** Saved row for (emp, code, leave year), else the projected opening. */
+    private function row(int $empId, string $code, int $fy): ?LeaveBalance
+    {
+        return LeaveBalance::where('emp_id', $empId)->where('fy', $fy)->where('leave_code', $code)->first()
+            ?? $this->projected($empId, $code, $fy);
+    }
+
+    private function projected(int $empId, string $code, int $fy): ?LeaveBalance
+    {
+        $emp = Employee::find($empId);
+
+        return $emp ? app(LeaveYearEndService::class)->projectedRow($emp, $code, $fy) : null;
     }
 
     /** closing_balance minus applications not yet reflected in availed_ytd. */
@@ -105,6 +124,13 @@ class LeaveBalanceService
 
         $unledgered = max(0.0, $appliedInFy - (float) ($bal->availed_ytd ?? 0));
 
-        return (float) ($bal->closing_balance ?? 0) - $unledgered;
+        // Year-end encashment / lapse is undone and recomputed whenever the
+        // December payroll is regenerated, so leave dated in that year is
+        // checked against the balance before year-end (e.g. 1 CL left on
+        // 31-Dec can still be applied after December payroll ran).
+        $beforeYearEnd = (float) ($bal->closing_balance ?? 0)
+            + (float) ($bal->encashed_ytd ?? 0) + (float) ($bal->lapsed_ytd ?? 0);
+
+        return $beforeYearEnd - $unledgered;
     }
 }

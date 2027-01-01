@@ -205,6 +205,36 @@ class LeaveYearEndService
         $this->openNextYear($e, $code, $leaveYear + 1, $quota);
     }
 
+    /**
+     * Unsaved stand-in for a leave-year row the December payroll has not
+     * created yet (e.g. a January leave applied before December payroll ran).
+     * Opening is what the year-end would set: PL = min(balance, retain) +
+     * annual credit; CL/SL = annual quota. Same eligibility as the year-end.
+     */
+    public function projectedRow(Employee $e, string $code, int $leaveYear): ?LeaveBalance
+    {
+        $prev = $this->balance($e, $code, $leaveYear - 1);
+        if (!$prev || !$this->eligible($e, LeaveYear::window($leaveYear - 1)[1])) {
+            return null;
+        }
+
+        $cfg = (array) config('hreasy.leave.encash');
+        if ($code === (string) ($cfg['code'] ?? 'PL')) {
+            $before  = $this->preYearEnd($prev);
+            $opening = round(min($before, (float) ($cfg['retain_days'] ?? 30)) + (float) ($cfg['annual_credit'] ?? 20), 2);
+        } elseif (in_array($code, (array) config('hreasy.leave.lapse_codes', []), true)) {
+            $opening = (float) (LeaveType::where('leave_code', $code)->where('active_flag', true)->value('annual_quota') ?? 0);
+        } else {
+            return null;
+        }
+
+        return new LeaveBalance([
+            'emp_id' => $e->emp_id, 'company_id' => $e->company_id, 'fy' => $leaveYear, 'leave_code' => $code,
+            'opening_balance' => (string) $opening, 'accrued_ytd' => '0', 'availed_ytd' => '0',
+            'encashed_ytd' => '0', 'lapsed_ytd' => '0', 'closing_balance' => (string) $opening,
+        ]);
+    }
+
     protected function balance(Employee $e, string $code, int $leaveYear): ?LeaveBalance
     {
         return LeaveBalance::where('emp_id', $e->emp_id)
